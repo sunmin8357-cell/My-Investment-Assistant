@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock Data Collector & Briefing Tool</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- 헤더 영역 -->
+    <header class="app-header">
+      <h1>📈 Stock Data Collector &amp; Briefing Tool</h1>
+      <p class="subtitle">네이버 증권 핵심 지표 및 Serper 실시간 뉴스 자동 수집기</p>
+    </header>
+
+    <!-- 검색창 구역 -->
+    <section class="search-section">
+      <form id="search-form" class="search-form">
+        <div class="input-group">
+          <input 
+            type="text" 
+            id="stock-code-input" 
+            placeholder="6자리 종목코드 입력 (예: 000660)" 
+            maxlength="6" 
+            autocomplete="off"
+            required
+          >
+          <button type="submit" id="search-btn">
+            <span class="btn-text">데이터 수집</span>
+            <span class="spinner" id="search-spinner" style="display: none;"></span>
+          </button>
+        </div>
+        <div class="quick-tags">
+          <span class="tag-label">추천 종목:</span>
+          <button type="button" class="quick-code-btn" data-code="000660">SK하이닉스(000660)</button>
+          <button type="button" class="quick-code-btn" data-code="005930">삼성전자(005930)</button>
+          <button type="button" class="quick-code-btn" data-code="035420">NAVER(035420)</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 상태 알림 / 에러 메시지 구역 -->
+    <div id="alert-box" class="alert-box" style="display: none;"></div>
+
+    <!-- 로딩 인디케이터 구역 -->
+    <div id="loading-indicator" class="loading-indicator" style="display: none;">
+      <div class="loader"></div>
+      <p id="loading-text">네이버 증권 데이터를 분석하는 중입니다...</p>
+    </div>
+
+    <!-- 결과 대시보드 구역 (수집 전에는 숨김) -->
+    <main id="result-dashboard" class="result-dashboard" style="display: none;">
+      
+      <!-- 1. 종목 기본 정보 및 스냅샷 카드 -->
+      <section class="card snapshot-card">
+        <div class="stock-title-row">
+          <div>
+            <h2 id="stock-name">-</h2>
+            <span id="stock-code" class="code-badge">-</span>
+          </div>
+          <div class="price-box">
+            <span id="current-price" class="main-price">-</span>
+            <span id="change-rate" class="rate-badge">-</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-item">
+            <span class="metric-label">시가총액</span>
+            <span id="market-cap" class="metric-value">-</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">PER</span>
+            <span id="metric-per" class="metric-value">-</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">PBR</span>
+            <span id="metric-pbr" class="metric-value">-</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 기업실적분석 (4개년 실적 표) -->
+      <section class="card financials-card">
+        <div class="card-header">
+          <h3>📊 기업실적분석 (연간)</h3>
+          <span class="card-caption">* (E) 마크는 증권사 컨센서스 추정치입니다.</span>
+        </div>
+        <div class="table-wrapper">
+          <table class="financials-table">
+            <thead>
+              <tr id="financial-header-row">
+                <th>주요 재무 항목</th>
+                <!-- 동적으로 연도 컬럼 삽입 -->
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="row-revenue">
+                <td class="row-label">매출액 (원)</td>
+              </tr>
+              <tr id="row-operating-income">
+                <td class="row-label">영업이익 (원)</td>
+              </tr>
+              <tr id="row-roe">
+                <td class="row-label">ROE (%)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. 최신 뉴스 5선 -->
+      <section class="card news-card">
+        <div class="card-header">
+          <h3>📰 최신 관련 뉴스 5선</h3>
+          <span class="card-caption">Serper News API 실시간 연동</span>
+        </div>
+        <div id="news-list" class="news-list">
+          <!-- 동적으로 뉴스 카드 삽입 -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="app-footer">
+      <p>Stock Data Collector &amp; Briefing Tool • Educational Version</p>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

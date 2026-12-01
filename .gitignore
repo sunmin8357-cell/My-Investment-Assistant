@@ -1,0 +1,18 @@
+# 가상환경
+venv/
+ENV/
+env/
+
+# 환경변수 및 비밀 키 (절대 커밋 금지)
+.env
+
+# 파이썬 캐시 파일
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 에디터 및 OS 설정 파일
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
