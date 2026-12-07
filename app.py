@@ -35,7 +35,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = Flask(__name__)app.secret_key = os.environ.get("SECRET_KEY", "myy3-pin-secret-key")
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "myy3-pin-secret-key")
 
 # ==============================================================================
 # 페이지 라우트
