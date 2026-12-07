@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 def _ask_gemini_qa(question: str, context_text: str) -> str | None:
     """Vercel 환경변수 GEMINI_API_KEY를 사용해 어떤 질문이든 자유롭게 답변을 생성합니다."""
     api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
-    if not api_key or api_key == "your_gemini_api_key_here":
+    if not api_key or api_key == "AQ.Ab8RN6IT0XXthCOev36eIAQfZSeuDp9no1LPAvLVwrXADS4VnA":
         return None
 
     prompt = (
