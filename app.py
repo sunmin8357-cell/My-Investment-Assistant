@@ -5,12 +5,12 @@ from dotenv import load_dotenv
 
 from collector import fetch_stock_data, fetch_us_stock_data
 from quant import (
-    fetch_technical_indicators, 
-    calculate_portfolio_rebalance, 
+    fetch_technical_indicators,
+    calculate_portfolio_rebalance,
     resolve_stock_code,
     get_benchmark_comparison,
     get_related_stocks,
-    is_us_stock
+    is_us_stock,
 )
 from dify_client import send_chat_analysis, send_chat_tech
 from leverage import (
@@ -36,29 +36,22 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("myy", "1234")
+app.secret_key = os.environ.get("SECRET_KEY") or os.environ.get("APP_PIN") or "myy3-pin-secret-key"
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("VERCEL") == "1"
 
-# ==============================================================================
-# 페이지 라우트
-# ==============================================================================
-
-@app.route('/')
-def index():
-    """메인 3탭 통합 대시보드 화면 반환"""
-    if os.path.exists(os.path.join(app.template_folder, 'index.html')):
-        return render_template('index.html')
-    return jsonify({
-        "message": "My Investment Assistant Server is running.",
-        "status": "ready"
-    })
 PIN_LOGIN_HTML = """
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><title>비밀번호 입력</title></head>
-<body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;background:#f8fafc;">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>비밀번호 입력</title>
+</head>
+<body style="display:flex;justify-content:center;align-items:center;height:100vh;margin:0;font-family:sans-serif;background:#f8fafc;">
   <form method="post" action="/unlock-pin" style="background:#fff;padding:28px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);text-align:center;">
     <h3 style="margin-top:0;">4자리 비밀번호</h3>
-    <input type="password" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" required
+    <input type="password" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" required autofocus
            style="font-size:20px;text-align:center;letter-spacing:8px;padding:8px 12px;width:130px;border:1px solid #cbd5e1;border-radius:8px;">
     <br><br>
     <button type="submit" style="padding:10px 22px;background:#2563eb;color:#fff;border:none;border-radius:8px;cursor:pointer;">입장</button>
@@ -68,28 +61,64 @@ PIN_LOGIN_HTML = """
 </html>
 """
 
+
+def _extract_question(req_data: dict) -> str:
+    return (
+        req_data.get('question')
+        or req_data.get('query')
+        or req_data.get('message')
+        or ''
+    ).strip()
+
+
 @app.before_request
 def check_app_pin():
-    expected_pin = os.environ.get("APP_PIN")
-    if expected_pin and not session.get("pin_ok") and request.path != "/unlock-pin":
-        return render_template_string(PIN_LOGIN_HTML)
+    expected_pin = (os.environ.get("APP_PIN") or "").strip()
+    if not expected_pin:
+        return None
+    if request.path == "/unlock-pin":
+        return None
+    if session.get("pin_ok") is True:
+        return None
+    return render_template_string(PIN_LOGIN_HTML)
+
 
 @app.route("/unlock-pin", methods=["POST"])
 def unlock_pin():
-    expected_pin = os.environ.get("APP_PIN", "")
-    if request.form.get("pin") == expected_pin:
+    expected_pin = (os.environ.get("APP_PIN") or "").strip()
+    entered_pin = (request.form.get("pin") or "").strip()
+    if expected_pin and entered_pin == expected_pin:
         session["pin_ok"] = True
+        session.modified = True
         return redirect("/")
     return render_template_string(PIN_LOGIN_HTML, error="4자리 비밀번호가 틀렸습니다.")
+
+
+# ==============================================================================
+# 페이지 라우트
+# ==============================================================================
+
+@app.route('/')
+def index():
+    """메인 3탭 통합 대시보드 화면 반환"""
+    if app.template_folder and os.path.exists(os.path.join(app.template_folder, 'index.html')):
+        return render_template('index.html')
+    return jsonify({
+        "message": "My Investment Assistant Server is running.",
+        "status": "ready"
+    })
+
+
 @app.route('/test')
 def collector_test():
     """기존 1차 종목 데이터 수집기 단독 검증 전용 화면 (영구 보존)"""
-    if os.path.exists(os.path.join(app.template_folder, 'collector_test.html')):
+    if app.template_folder and os.path.exists(os.path.join(app.template_folder, 'collector_test.html')):
         return render_template('collector_test.html')
     return jsonify({
         "message": "collector_test.html template not found.",
         "status": "error"
     }), 404
+
 
 @app.route('/health', methods=['GET'])
 def health():
@@ -108,6 +137,7 @@ def health():
     logger.info("[HEALTH] Server health check requested")
     return jsonify({
         "status": "ok",
+        "pin_enabled": bool((os.environ.get("APP_PIN") or "").strip()),
         "api_keys_configured": {
             "serper": has_serper,
             "gemini": has_gemini,
@@ -115,6 +145,7 @@ def health():
             "dify_tech": has_dify_tech
         }
     })
+
 
 # ==============================================================================
 # API 라우트
@@ -177,22 +208,18 @@ def chat_analysis():
     logger.info(f"[REQUEST] POST /api/chat/analysis input='{raw_code}' -> code={code}, conv_id='{conversation_id}'")
 
     try:
-        # 미국/한국 주식 자동 판별 후 적합한 데이터 수집
         if is_us_stock(code):
             stock_data = fetch_us_stock_data(code)
             query = req_data.get('query', '').strip() or f"{stock_data.get('name', code)} 종목의 최근 실적과 주가 흐름, 투자 매력을 분석해줘."
         else:
             stock_data = fetch_stock_data(code)
 
-        # 벤치마크 비교 (미국 → S&P500 SPY, 한국 → KOSPI KS11 자동 선택)
         benchmark_data = get_benchmark_comparison(code)
         stock_data["benchmark"] = benchmark_data
 
-        # 그룹/계열사 및 연관 분야 종목 목록
         related_stocks = get_related_stocks(raw_code, code, stock_data.get("name", ""))
         stock_data["related_stocks"] = related_stocks
 
-        # Dify 분석 챗봇 호출
         dify_res = send_chat_analysis(query, stock_data=stock_data, conversation_id=conversation_id)
 
         return jsonify({
@@ -221,7 +248,6 @@ def quant_rebalance():
     if isinstance(raw_codes, str):
         raw_codes = [c.strip() for c in raw_codes.replace(',', ' ').split() if c.strip()]
 
-    # 종목명 ➜ 종목코드 일괄 자동 변환
     codes = [resolve_stock_code(c) for c in raw_codes if resolve_stock_code(c)]
     total_investment = float(req_data.get('total_investment', 10000000.0))
 
@@ -252,7 +278,6 @@ def quant_indicators():
 
     try:
         result = fetch_technical_indicators(code)
-        # 종목명 보강
         try:
             if is_us_stock(code):
                 us_info = fetch_us_stock_data(code)
@@ -267,7 +292,6 @@ def quant_indicators():
             result["name"] = code
             result["news"] = []
 
-        # KOSPI 벤치마크 지표 및 연관 분야 종목 목록 보강
         result["benchmark"] = get_benchmark_comparison(code)
         result["related_stocks"] = get_related_stocks(raw_code, code, result.get("name", ""))
 
@@ -298,7 +322,7 @@ def chat_tech():
     req_data = request.get_json(silent=True) or {}
     raw_code = req_data.get('code', '').strip()
     code = resolve_stock_code(raw_code) if raw_code else ""
-    query = req_data.get('query', '').strip()
+    query = _extract_question(req_data)
     conversation_id = req_data.get('conversation_id', '')
 
     if not query:
@@ -319,7 +343,6 @@ def chat_tech():
                 indicator_data["name"] = code
                 indicator_data["code"] = code
 
-        # Dify 지표해석기 챗봇 호출
         dify_res = send_chat_tech(query, indicator_data=indicator_data, conversation_id=conversation_id)
 
         return jsonify({
@@ -365,9 +388,9 @@ def leverage_stock():
 def leverage_qa():
     """[탭 4 API - 3] 실시간 종목 데이터 + 시뮬레이터 설정 기반 빚투 Q&A 응답"""
     req_data = request.get_json(silent=True) or {}
-    raw_code = req_data.get('code', '').strip() or '005930'
-    query = (req_data.get('query') or req_data.get('question') or req_data.get('message') or '').strip()
-    sim_params = req_data.get('sim')
+    raw_code = (req_data.get('code') or '').strip() or '005930'
+    query = _extract_question(req_data)
+    sim_params = req_data.get('sim') or req_data.get('sim_params') or {}
     conversation_id = req_data.get('conversation_id', '')
 
     if not query:
@@ -386,7 +409,7 @@ def leverage_qa():
 def leverage_deposit_qa():
     """[탭 5 API] 예금 vs 5대 자산 레버리지 시뮬레이터 Q&A"""
     req_data = request.get_json(silent=True) or {}
-    question = (req_data.get('question') or req_data.get('message') or req_data.get('query') or '').strip()
+    question = _extract_question(req_data)
     conversation_id = req_data.get('conversation_id', '')
     if not question:
         return jsonify({"error": "질문 내용을 입력해주세요."}), 400
@@ -394,7 +417,7 @@ def leverage_deposit_qa():
     try:
         res = answer_deposit_vs_leverage_qa(
             question=question,
-            asset_name=req_data.get('asset_name', '국내외 주식'),
+            asset_name=req_data.get('asset_name') or '국내외 주식',
             asset_ret=float(req_data.get('asset_ret', 8.5)),
             asset_mdd=float(req_data.get('asset_mdd', -35.0)),
             equity=float(req_data.get('equity', 1000.0)),
@@ -443,15 +466,15 @@ def leverage_analytics_summary():
 def leverage_category_qa():
     """[유형별 가이드 API] 4대 빚투 유형(주식·부동산·코인·기타) 초보자 Q&A"""
     req_data = request.get_json(silent=True) or {}
-    question = (req_data.get('question') or req_data.get('message') or '').strip()
+    question = _extract_question(req_data)
     if not question:
         return jsonify({"error": "질문 내용을 입력해주세요."}), 400
     try:
         res = answer_category_qa(
             question=question,
-            category=req_data.get('category', 'stock'),
-            subtype=req_data.get('subtype', '신용융자'),
-            sim_summary=req_data.get('sim_summary', ''),
+            category=req_data.get('category') or 'stock',
+            subtype=req_data.get('subtype') or '신용융자',
+            sim_summary=req_data.get('sim_summary') or '',
             conversation_id=req_data.get('conversation_id', ''),
         )
         return jsonify(res), 200
