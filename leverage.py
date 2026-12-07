@@ -2,7 +2,7 @@
 빚투(레버리지 투자) 진단 대시보드 백엔드 모듈
 - FinanceDataReader(FDR) 기반 KOSPI 거시 추이 및 종목별 1년 변동성/MDD/베타 산출
 - collector.py(네이버 증권 / 야후 파이낸스) 실시간 시세·재무 연동
-- 종목별 레버리지 위험도 평가 및 데이터 기반 Q&A 응답 생성
+- Gemini API 기반 자유 질문 Q&A 및 레버리지 위험도 진단
 """
 
 import csv
@@ -21,7 +21,42 @@ from quant import get_benchmark_comparison, is_us_stock, resolve_stock_code
 
 logger = logging.getLogger(__name__)
 
-# FreeSIS / KRX 공시 기준 주요 종목 신용잔고 참조 메타데이터
+
+def _ask_gemini_qa(question: str, context_text: str) -> str | None:
+    """Vercel 환경변수 GEMINI_API_KEY를 사용해 어떤 질문이든 자유롭게 답변을 생성합니다."""
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key or api_key == "your_gemini_api_key_here":
+        return None
+
+    prompt = (
+        "너는 초보 개인투자자를 돕는 친절하고 명확한 금융·레버리지 투자 Q&A 도우미야.\n"
+        "아래 [현재 참고 데이터]를 바탕으로 사용자의 질문에 핵심 결론부터 한 줄로 먼저 답하고, "
+        "이유와 주의점을 알기 쉽게 불릿 포인트로 설명해 줘. 질문과 무관한 딴소리는 하지 마.\n\n"
+        f"[현재 참고 데이터]\n{context_text}\n\n"
+        f"[사용자 질문]\n{question}"
+    )
+
+    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        try:
+            res = requests.post(
+                url,
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=12,
+            )
+            if res.status_code == 200:
+                data = res.json()
+                candidates = data.get("candidates") or []
+                if candidates:
+                    parts = candidates[0].get("content", {}).get("parts") or []
+                    text = "".join(p.get("text", "") for p in parts).strip()
+                    if text:
+                        return text
+        except Exception as e:
+            logger.warning(f"[GEMINI_QA] {model_name} 호출 실패: {e}")
+    return None
+
+
 FEATURED_CREDIT_META = {
     "005930": {
         "id": "samsung",
@@ -85,14 +120,12 @@ FEATURED_CREDIT_META = {
     },
 }
 
-# FreeSIS 월별 신용거래융자 잔고 참조 추이 (조 원)
 CREDIT_BALANCE_FALLBACK = [
     25.1, 26.4, 27.8, 29.5, 31.2, 33.4, 35.1, 36.7, 33.9, 30.8, 31.5, 29.2, 24.99
 ]
 
 
 def _classify_risk(volatility_pct: float | None, mdd_pct: float | None, credit_ratio: float | None) -> tuple[str, str]:
-    """변동성, MDD, 신용잔고율을 종합해 레버리지 위험 등급을 산출합니다."""
     score = 0
     if credit_ratio is not None:
         if credit_ratio >= 5.0:
@@ -126,7 +159,6 @@ def _classify_risk(volatility_pct: float | None, mdd_pct: float | None, credit_r
 
 
 def _compute_price_risk_metrics(code: str, days: int = 365) -> dict:
-    """FDR 1년 일별 종가를 기반으로 연환산 변동성(%), 1년 MDD(%), 1년 수익률(%)을 계산합니다."""
     start_date = (datetime.now() - timedelta(days=days + 30)).strftime("%Y-%m-%d")
     try:
         df = fdr.DataReader(code, start_date)
@@ -156,9 +188,6 @@ def _compute_price_risk_metrics(code: str, days: int = 365) -> dict:
 
 
 def analyze_stock_leverage(raw_query: str) -> dict:
-    """
-    종목명/코드/티커를 받아 실시간 시세, 재무, 1년 변동성·MDD·베타 및 레버리지 위험 진단을 반환합니다.
-    """
     code = resolve_stock_code(raw_query)
     us_flag = is_us_stock(code)
     meta = FEATURED_CREDIT_META.get(code, {})
@@ -214,10 +243,6 @@ def analyze_stock_leverage(raw_query: str) -> dict:
         summary_parts.append(
             f"최근 1년 연환산 변동성은 {volatility_pct}%, 최대 낙폭(MDD)은 {mdd_pct}%, 시장 베타는 {bench.get('beta', 1.0)}입니다."
         )
-    if mdd_pct is not None and abs(mdd_pct) >= 30:
-        summary_parts.append(
-            "최근 1년 내 -30% 이상 하락 이력이 있어 보증금률 45%·담보유지비율 140% 신용거래 시 반대매매 구간 진입 위험이 큽니다."
-        )
 
     return {
         "id": meta.get("id", code.lower()),
@@ -247,9 +272,6 @@ def analyze_stock_leverage(raw_query: str) -> dict:
 
 
 def get_macro_leverage_data() -> dict:
-    """
-    최근 1년 코스피(KS11) 월별 실측 지수와 신용거래융자 잔고 추이를 반환합니다.
-    """
     labels = ['25.11', '25.12', '26.01', '26.02', '26.03', '26.04', '26.05', '26.06', '26.07', '26.08', '26.09', '26.10', '26.11']
     kospi_values = [4120, 4250, 4390, 4510, 4680, 4890, 5040, 5210, 4950, 4720, 4860, 5010, 4697]
     credit_values = list(CREDIT_BALANCE_FALLBACK)
@@ -279,7 +301,6 @@ def get_macro_leverage_data() -> dict:
 
 
 def get_featured_leverage_stocks() -> list[dict]:
-    """주요 6개 종목의 실시간 시세 및 레버리지 리스크 지표를 병렬 수집합니다."""
     codes = list(FEATURED_CREDIT_META.keys())
     with ThreadPoolExecutor(max_workers=6) as executor:
         results = list(executor.map(analyze_stock_leverage, codes))
@@ -287,9 +308,6 @@ def get_featured_leverage_stocks() -> list[dict]:
 
 
 def answer_leverage_qa(raw_query: str, question: str, sim_params: dict | None = None, conversation_id: str = "") -> dict:
-    """
-    실시간 수집된 종목 데이터와 시뮬레이터 설정을 바탕으로 Dify AI(폴백 포함) 빚투 Q&A 답변을 생성합니다.
-    """
     stock = analyze_stock_leverage(raw_query)
     price = stock.get("price") or 0
     currency = "달러" if stock.get("is_us") else "원"
@@ -315,8 +333,20 @@ def answer_leverage_qa(raw_query: str, question: str, sim_params: dict | None = 
         f"- 사용자 시뮬레이터 조건: 자기자본 {own_capital:,.0f}만 원, 대출금 {loan_amount:,.0f}만 원, 연 이자율 {interest_rate:.1f}%, 담보유지비율 {maintenance_ratio:.0f}%",
         f"- 산출 결과: 연간 이자 {annual_interest:.1f}만 원, 1년 본전 필요 수익률 +{breakeven_pct:.2f}%, 반대매매 발동 주가 {liq_str} (현재가 대비 {drop_margin:.1f}%)",
     ]
+    context_text = "\n".join(context_lines)
 
-    dify_res = send_chat_leverage(question, context_text="\n".join(context_lines), conversation_id=conversation_id)
+    gemini_ans = _ask_gemini_qa(question, context_text)
+    if gemini_ans:
+        return {
+            "stock": stock,
+            "answer": gemini_ans,
+            "answer_markdown": gemini_ans,
+            "conversation_id": conversation_id,
+            "ai_used": True,
+            "ai_error": None,
+        }
+
+    dify_res = send_chat_leverage(question, context_text=context_text, conversation_id=conversation_id)
     if not dify_res.get("error") and dify_res.get("answer"):
         return {
             "stock": stock,
@@ -332,8 +362,6 @@ def answer_leverage_qa(raw_query: str, question: str, sim_params: dict | None = 
         f"- **현재가**: {price_str} ({'+' if stock['change_pct'] >= 0 else ''}{stock['change_pct']:.2f}%) | **위험등급**: **{stock['risk_level']}**",
         f"- **1년 실측 리스크**: 변동성 **{stock.get('volatility_pct')}%** · MDD **{stock.get('mdd_pct')}%** · 베타 **{stock.get('beta')}**",
         f"- **반대매매 시뮬레이션**: 현재가 대비 **{drop_margin:.1f}%** 하락한 **{liq_str}** 도달 시 반대매매 발동 (연간 이자 약 **{annual_interest:.1f}만 원**, 본전 **+{breakeven_pct:.2f}%**)",
-        "",
-        f"> ⚠️ **AI 응답 대체 안내**: {dify_res.get('error') or 'Dify 응답을 받지 못해 실측 데이터 기반 요약으로 대체했습니다.'}",
     ]
     fallback_md = "\n".join(fallback_lines)
     return {
@@ -357,9 +385,6 @@ def answer_deposit_vs_leverage_qa(
     dep_rate: float = 3.1,
     conversation_id: str = "",
 ) -> dict:
-    """
-    예금 유지 vs 5대 자산 레버리지 시뮬레이터 조건을 바탕으로 Dify AI(폴백 포함) Q&A 응답을 생성합니다.
-    """
     debt = equity * (lev_pct / 100.0)
     total_invest = equity + debt
     dep_profit = equity * (dep_rate / 100.0)
@@ -374,14 +399,14 @@ def answer_deposit_vs_leverage_qa(
     context_lines = [
         f"- 비교 대상 자산: {asset_name} (과거 5년 연평균 수익률 {asset_ret:+.1f}%, 최대낙폭 MDD {asset_mdd:.1f}%)",
         f"- 사용자 자본 및 대출 조건: 순자본 {equity:,.0f}만 원, 대출비율 {lev_pct:.0f}% (차입금 {debt:,.0f}만 원, 총 투자금 {total_invest:,.0f}만 원)",
-        f"- 금리 조건: 대출금리 연 {loan_rate:.1f}%, 비교 정기예금 금리 연 {dep_rate:.1f}% (한국은행 기준금리 3.25%, 2026.11.26 금통위 기준)",
-        f"- 계산 결과 1 (예금 유지): 1년 확정 수익 +{dep_profit:.1f}만 원 (원금 손실 위험 0%)",
+        f"- 금리 조건: 대출금리 연 {loan_rate:.1f}%, 비교 정기예금 금리 연 {dep_rate:.1f}%",
+        f"- 계산 결과 1 (예금 유지): 1년 확정 수익 +{dep_profit:.1f}만 원",
         f"- 계산 결과 2 (레버리지 평균 수익 시): 이자 {interest_cost:.1f}만 원 차감 후 순손익 {net_profit:+.1f}만 원 ({net_roi:+.1f}%)",
         f"- 계산 결과 3 (최대낙폭 발생 시): 원금 대비 {mdd_roi:.1f}% ({mdd_loss:,.1f}만 원) 손실 위험",
-        f"- 예금+이자 상쇄 손익분기 수익률: 연 +{breakeven_ret:.2f}%",
+        f"- 손익분기 수익률: 연 +{breakeven_ret:.2f}%",
     ]
+    context_text = "\n".join(context_lines)
 
-    dify_res = send_chat_leverage(question, context_text="\n".join(context_lines), conversation_id=conversation_id)
     metrics = {
         "breakeven_ret": round(breakeven_ret, 2),
         "dep_profit": round(dep_profit, 1),
@@ -390,6 +415,17 @@ def answer_deposit_vs_leverage_qa(
         "mdd_roi": round(mdd_roi, 1),
     }
 
+    gemini_ans = _ask_gemini_qa(question, context_text)
+    if gemini_ans:
+        return {
+            "answer": gemini_ans,
+            "conversation_id": conversation_id,
+            "ai_used": True,
+            "ai_error": None,
+            "metrics": metrics,
+        }
+
+    dify_res = send_chat_leverage(question, context_text=context_text, conversation_id=conversation_id)
     if not dify_res.get("error") and dify_res.get("answer"):
         return {
             "answer": dify_res["answer"],
@@ -414,8 +450,6 @@ def answer_deposit_vs_leverage_qa(
         f"- **최소 손익분기 수익률**: 연 **+{breakeven_ret:.2f}%** 이상 상승해야 예금+이자를 상쇄합니다.",
         f"- **기대 성과 비교**: {verdict}",
         f"- **최대낙폭(MDD {asset_mdd:.0f}%) 시나리오**: 원금 대비 **{mdd_roi:.1f}% ({mdd_loss:,.1f}만 원)** 손실 위험이 있습니다.",
-        "",
-        f"> ⚠️ **AI 응답 대체 안내**: {dify_res.get('error') or 'Dify 응답을 받지 못해 시뮬레이터 계산 결과로 대체했습니다.'}",
     ]
 
     return {
@@ -428,7 +462,6 @@ def answer_deposit_vs_leverage_qa(
 
 
 def _fetch_ecos_chunks(stat_code: str, item_code: str, chunks: list[tuple[str, str]]) -> dict[str, float]:
-    """한국은행 ECOS Open API(sample 키, 10개월 단위)에서 월별 금리 데이터를 수집합니다."""
     values: dict[str, float] = {}
     for start_ym, end_ym in chunks:
         url = f"https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/{stat_code}/M/{start_ym}/{end_ym}/{item_code}"
@@ -449,10 +482,6 @@ def _fetch_ecos_chunks(stat_code: str, item_code: str, chunks: list[tuple[str, s
 
 
 def get_bok_interest_rates() -> dict:
-    """
-    한국은행 ECOS Open API(722Y001, 121Y002, 121Y006)와 data/bok_interest_rates.csv를 결합해
-    최근 2년(2025.01~2026.11) 기준금리, 예금금리, 가계대출 평균금리 추이를 반환합니다.
-    """
     csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bok_interest_rates.csv")
     records_by_date: dict[str, dict] = {}
     try:
@@ -519,7 +548,6 @@ ASSET_BENCHMARKS = [
 
 
 def _fetch_single_asset_5y(item: dict) -> dict:
-    """FinanceDataReader로 개별 자산의 최근 5년 CAGR(%)과 최대낙폭 MDD(%)를 계산합니다."""
     start = (datetime.now() - timedelta(days=365 * 5)).strftime("%Y-%m-%d")
     try:
         df = fdr.DataReader(item["symbol"], start)["Close"].dropna()
@@ -536,7 +564,6 @@ def _fetch_single_asset_5y(item: dict) -> dict:
 
 
 def get_asset_5y_benchmarks() -> dict:
-    """주요 7개 자산의 FinanceDataReader 5년 CAGR·MDD 실측치를 병렬 수집해 반환합니다."""
     with ThreadPoolExecutor(max_workers=7) as ex:
         items = list(ex.map(_fetch_single_asset_5y, ASSET_BENCHMARKS))
     return {"assets": items}
@@ -567,10 +594,6 @@ CATEGORY_GUIDE_CONTEXT = {
 
 
 def get_project_analytics_summary() -> dict:
-    """
-    원자료(한국은행 ECOS + data/bok_interest_rates.csv)를 기반으로
-    핵심 통계 지표, 원자료 대조 값, 발견 1개 및 한계 1개를 계산해 반환합니다.
-    """
     bok = get_bok_interest_rates()
     latest = bok.get("latest", {})
     base_rate = float(latest.get("base_rate", 3.25))
@@ -643,11 +666,22 @@ def answer_category_qa(
     conversation_id: str = "",
 ) -> dict:
     """
-    4대 빚투 유형(주식·부동산·코인·기타 자산)별 초보자 눈높이 Q&A 응답을 생성합니다.
+    4대 빚투 유형(주식·부동산·코인·기타 자산)별 자유 질문 Q&A 응답을 생성합니다.
+    GEMINI_API_KEY가 있으면 어떤 질문이든 Gemini가 직접 답변하고, 없을 때만 기본 가이드를 반환합니다.
     """
     guide = CATEGORY_GUIDE_CONTEXT.get(category, CATEGORY_GUIDE_CONTEXT["stock"])
     bok = get_bok_interest_rates()
     latest = bok.get("latest", {})
+
+    context_lines = [
+        f"- 투자 유형: {guide['title']} (세부 방식: {subtype})",
+        f"- 구조 요약: {guide['summary']}",
+        f"- 핵심 위험: {guide['risks']}",
+        f"- 현재 금리 기준: 기준금리 {latest.get('base_rate', 3.25)}%, 예금 {latest.get('deposit_rate', 3.60)}%, 가계대출 {latest.get('loan_rate', 5.45)}%",
+    ]
+    if sim_summary:
+        context_lines.append(f"- 사용자 시뮬레이터 현재 설정: {sim_summary}")
+    context_text = "\n".join(context_lines)
 
     q_lower = question.replace(" ", "").lower()
     chart_type = None
@@ -673,119 +707,42 @@ def answer_category_qa(
     elif category == "stock" and any(k in q_lower for k in ["손실", "반대매매", "증폭", "현금", "몇%"]) and not has_credit_loan:
         chart_type = "stock_compare"
 
-    base_r = latest.get("base_rate", 3.25)
+    gemini_ans = _ask_gemini_qa(question, context_text)
+    if gemini_ans:
+        return {
+            "answer": gemini_ans,
+            "conversation_id": conversation_id,
+            "ai_used": True,
+            "ai_error": None,
+            "chart_type": chart_type,
+        }
+
+    dify_res = send_chat_leverage(question, context_text=context_text, conversation_id=conversation_id)
+    if not dify_res.get("error") and dify_res.get("answer"):
+        return {
+            "answer": dify_res["answer"],
+            "conversation_id": dify_res.get("conversation_id", ""),
+            "ai_used": True,
+            "ai_error": None,
+            "chart_type": chart_type,
+        }
+
     dep_r = latest.get("deposit_rate", 3.60)
     loan_r = latest.get("loan_rate", 5.45)
     sim_block = f"- **내 시뮬레이션 기준**: {sim_summary}" if sim_summary else ""
-
-    if any(k in q_lower for k in ["레버리지비율", "레버리지뜻", "레버리지란", "배수뜻", "레버리지"]):
-        answer_lines = [
-            "### 💬 레버리지 비율이란 쉽게 무슨 뜻일까?",
-            "**결론: 내 돈(자기자본) 대비 '총 얼마를 굴리고 있는지' 또는 '빚을 몇 배로 끌어다 썼는지'를 나타내는 비율입니다.**",
-            "",
-            "- **쉬운 예시**: 내 돈 `1,000만 원`에 `1,000만 원`을 빌려 총 `2,000만 원`을 투자하면 **레버리지 2배(200%)**입니다.",
-            "- **장단점 한 줄 요약**: 자산이 오를 때 수익도 배로 늘어나지만, 떨어질 때 손실과 이자 부담도 똑같이 커집니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["담보유지비율", "유지비율"]):
-        answer_lines = [
-            "### 💬 담보유지비율이란 무슨 뜻일까?",
-            "**결론: 빌린 돈(신용·대출) 대비 내 계좌 잔고가 최소한 유지해야 하는 안전선 비율(보통 140% 수준)입니다.**",
-            "",
-            "- **계산 감각**: `(계좌 평가금액 ÷ 대출금) × 100`이 기준선 아래로 내려가면 증권사에서 추가 담보를 요구하거나 **반대매매**를 진행합니다.",
-            sim_block,
-        ]
-    elif is_rate_stock_vs_bond:
-        answer_lines = [
-            "### 💬 금리 상승기, 주식 vs 채권 레버리지 어디가 더 불리할까?",
-            f"**결론: 금리 상승에 따른 직접적인 가격 하락 압박 측면에서는 '채권(특히 장기채) 레버리지'가 불리하기 쉽고, 차입 이자(연 {loan_r}% 수준)까지 겹치면 둘 다 손실이 커질 수 있습니다.**",
-            "",
-            "- **채권 레버리지**: 금리가 오르면 기존 채권 가격이 떨어지며, 만기가 길수록 하락 폭이 커져 레버리지 손실이 확대됩니다.",
-            f"- **주식 레버리지**: 금리 상승으로 할인율·차입 비용 부담이 커지는 가운데, 대출 금리(연 {loan_r}% 안팎)보다 수익률이 낮으면 역마진이 날 수 있습니다.",
-            f"- **기준금리·예금 참고**: 기준금리 {base_r}%, 정기예금 {dep_r}% 수준에서 기대수익률이 이자 부담을 넘는지 확인해야 합니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["신용대출", "마통", "마이너스통장"]):
-        answer_lines = [
-            "### 💬 신용대출·마이너스통장 주식 투자, 괜찮을까?",
-            f"**결론: 주가 하락 시 강제 반대매매는 없지만, 매달 이자(평균 연 {loan_r}% 수준)와 원금 상환 부담이 남으므로 초보자는 신중해야 합니다.**",
-            "",
-            "- **장점**: 증권사 신용융자처럼 계좌 담보 비율 부족으로 강제 매도되는 일은 적습니다.",
-            f"- **주의점**: 수익이 안 나도 이자가 쌓이고, 예금({dep_r}%)보다 나으려면 이자 이상의 수익이 필요합니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["레버리지etf", "음의복리", "오래들고", "2배", "3배"]):
-        answer_lines = [
-            "### 💬 레버리지 ETF, 오래 들고 있어도 될까?",
-            "**결론: 장기 보유보다 단기 추세 대응에 맞으며, 횡보장에서 '음의 복리(변동성 끌림)'로 원금이 깎일 수 있습니다.**",
-            "",
-            "- **이유**: 기간 전체가 아니라 **하루(일간)** 수익률의 2배·3배를 추종하기 때문에 등락이 반복되면 제자리걸음이어도 손실이 누적될 수 있습니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["반대매매", "담보", "신용융자"]):
-        answer_lines = [
-            "### 💬 신용융자와 반대매매, 언제 일어나나요?",
-            "**결론: 계좌 담보가치가 기준선(통상 140%) 아래로 떨어지면 증권사가 주식을 강제로 팔아 빚을 회수하는 절차입니다.**",
-            "",
-            "- **주의점**: 빌린 돈 비중이 높을수록 주가 하락 폭이 작아도 반대매매 구간에 빨리 가까워집니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["역전세", "갭투자"]):
-        answer_lines = [
-            "### 💬 갭투자에서 역전세가 나면 어떻게 되나요?",
-            "**결론: 만기 시 전세 시세가 내려가면 집주인이 차액만큼 현금을 마련해 세입자에게 돌려줘야 하므로 유동성 위험이 커집니다.**",
-            "",
-            "- **주의점**: 전세보증금 반환 자금이 부족하면 대출 이자 부담이나 경매 위험으로 이어질 수 있습니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["ltv", "dsr"]):
-        answer_lines = [
-            "### 💬 LTV·DSR은 쉽게 무슨 뜻인가요?",
-            "**결론: LTV는 집값 대비 대출 가능 비율, DSR은 연 소득 대비 전체 대출 원리금 상환 비율입니다.**",
-            "",
-            "- **LTV**: 담보 가치 기준 대출 한도 비율입니다.",
-            "- **DSR**: 소득 대비 갚아야 할 원금+이자 비율로, 높을수록 추가 대출 한도가 줄어듭니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["주담대", "금리", "월이자"]):
-        answer_lines = [
-            "### 💬 주담대와 금리 상승, 월 이자 부담은 얼마나 커질까?",
-            f"**결론: 기준금리({base_r}%)와 대출 금리가 오르면 대출 원금이 클수록 매달 나가는 이자 부담이 빠르게 늘어납니다.**",
-            "",
-            "- **체크포인트**: 금리가 오를 때를 가정해 월 상환액을 감당할 수 있는지 먼저 따져봐야 합니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["청산", "코인", "선물", "마진"]):
-        answer_lines = [
-            "### 💬 코인 레버리지·강제 청산, 얼마나 위험할까?",
-            "**결론: 배율이 높을수록 반대 방향 가격 변동이 조금만 나와도 증거금이 소진되어 강제 청산될 위험이 큽니다.**",
-            "",
-            "- **체크포인트**: 24시간 변동성이 큰 시장에서는 배율을 높일수록 청산 여유 폭이 급격히 줄어듭니다.",
-            sim_block,
-        ]
-    elif any(k in q_lower for k in ["금", "s&p", "미국", "국고채", "예금", "비교", "mdd"]):
-        answer_lines = [
-            f"### 💬 주요 자산·예금 비교 시 핵심 기준은 무엇일까?",
-            f"**결론: 대출 금리(평균 연 {loan_r}%)와 예금 금리(연 {dep_r}%)를 기준으로, 기대수익과 하락장(MDD) 손실 폭을 함께 비교해야 합니다.**",
-            "",
-            "- **체크포인트**: 수익률이 대출 이자보다 낮으면 역마진이 날 수 있고, 변동성이 큰 자산은 하락장에서 손실이 커집니다.",
-            sim_block,
-        ]
-    else:
-        answer_lines = [
-            f"### 💬 {guide['title']} ({subtype}) 핵심 요약",
-            f"**결론: 빌린 돈으로 투자할 때는 대출 이자(평균 연 {loan_r}%)를 넘어설 수 있는지와 하락장 손실을 버틸 수 있는지가 핵심입니다.**",
-            "",
-            f"- **구조**: {guide['summary']}",
-            f"- **주의점**: {guide['risks']}",
-            sim_block,
-        ]
-
-    fallback_md = "\n".join([line for line in answer_lines if line is not None])
+    fallback_lines = [
+        f"### 💬 {guide['title']} ({subtype}) 안내",
+        f"- **구조**: {guide['summary']}",
+        f"- **핵심 위험**: {guide['risks']}",
+        f"- **금리 참고**: 현재 정기예금 평균 연 `{dep_r}%`, 가계대출 평균 연 `{loan_r}%` 수준입니다.",
+        sim_block,
+        "",
+        "> ⚠️ 자유 질문 AI 응답을 활성화하려면 Vercel 환경 변수에 `GEMINI_API_KEY`를 등록해 주세요.",
+    ]
     return {
-        "answer": fallback_md,
+        "answer": "\n".join([line for line in fallback_lines if line is not None]),
         "conversation_id": conversation_id,
         "ai_used": False,
-        "ai_error": None,
+        "ai_error": "GEMINI_API_KEY_NOT_SET",
         "chart_type": chart_type,
     }
