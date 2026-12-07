@@ -1488,3 +1488,800 @@ body {
 @media (max-width: 860px) {
   .lev-sources-grid { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   [탭 1] 빚투 종류별 가이드 · 용어 툴팁 · 공통 원자료 출처
+   ========================================================================== */
+
+.term-tip {
+  border-bottom: 1.5px dashed #38bdf8;
+  color: #7dd3fc;
+  cursor: help;
+  font-weight: 600;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.term-tip:hover,
+.term-tip:focus {
+  background-color: rgba(56, 189, 248, 0.18);
+  color: #ffffff;
+  border-radius: 3px;
+  outline: none;
+}
+
+.term-tooltip-popup {
+  position: absolute;
+  z-index: 9999;
+  max-width: 310px;
+  background: #0f172a;
+  border: 1px solid #38bdf8;
+  border-radius: 10px;
+  padding: 10px 13px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.term-tooltip-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+
+.term-tooltip-body {
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: #e2e8f0;
+}
+
+.guide-tip-hint {
+  margin-top: 12px;
+  padding: 9px 13px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 8px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.guide-finding-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.guide-finding-grid p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.guide-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.guide-cat-btn {
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--border-color);
+  transition: all 0.2s;
+  color: var(--text-primary);
+}
+
+.guide-cat-btn:hover {
+  border-color: #38bdf8;
+  transform: translateY(-2px);
+}
+
+.guide-cat-btn.active {
+  border-color: #38bdf8;
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.18), rgba(30, 41, 59, 0.95));
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+.guide-cat-badge {
+  font-size: 0.74rem;
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.guide-cat-btn strong {
+  font-size: 1.05rem;
+}
+
+.guide-cat-btn small {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.guide-subtype-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.guide-sub-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--card-sub-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.18s;
+}
+
+.guide-sub-pill.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.guide-sub-tag {
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.45);
+  color: #fde68a;
+}
+
+.guide-explain-main {
+  font-size: 0.95rem;
+  color: #f8fafc;
+  margin: 8px 0 14px;
+  line-height: 1.55;
+}
+
+.guide-explain-cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.guide-explain-cols p {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.guide-sim-results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.guide-sim-results .lev-res-box strong {
+  font-size: 0.95rem;
+  margin-top: 4px;
+  display: block;
+}
+
+.guide-sim-alert {
+  margin-top: 12px;
+  padding: 10px 13px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.guide-sim-alert.alert-safe {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.guide-sim-alert.alert-warn {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.guide-sim-alert.alert-danger {
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  color: #fecdd3;
+}
+
+.guide-source-table-wrap {
+  overflow-x: auto;
+}
+
+.guide-source-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+}
+
+.guide-source-table th,
+.guide-source-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--divider-color);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-source-table th {
+  color: #38bdf8;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.guide-source-links-row {
+  margin-top: 12px;
+  font-size: 0.81rem;
+  color: var(--text-muted);
+}
+
+.guide-source-links-row a {
+  color: #38bdf8;
+  text-decoration: none;
+}
+
+.guide-source-links-row a:hover {
+  text-decoration: underline;
+}
+
+.footer-sources-bar {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.footer-sources-bar a {
+  color: #38bdf8;
+  text-decoration: none;
+}
+
+.footer-sources-bar a:hover {
+  text-decoration: underline;
+}
+
+.footer-source-details {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.footer-source-details summary {
+  cursor: pointer;
+  color: #94a3b8;
+  user-select: none;
+}
+
+.footer-source-details summary:hover {
+  color: #38bdf8;
+}
+
+.footer-source-details[open] .guide-source-table-wrap {
+  margin-top: 8px;
+  background: var(--card-sub-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 6px;
+  text-align: left;
+}
+
+.footer-copy {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.qa-inline-chart-wrap {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.qa-inline-chart-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 6px;
+}
+
+.qa-inline-chart-box {
+  position: relative;
+  height: 190px;
+}
+
+/* ==========================================================================
+   Modern Fintech Light Theme Polish (고대비 · 가독성 · 여백 최적화)
+   ========================================================================== */
+:root {
+  --bg-color: #f8fafc;
+  --card-bg: #ffffff;
+  --card-sub-bg: #f1f5f9;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --divider-color: #e2e8f0;
+  --primary-color: #2563eb;
+  --primary-hover: #1d4ed8;
+  --accent-color: #059669;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+body {
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  padding: 20px 18px 36px;
+}
+
+.app-container {
+  max-width: 1120px;
+}
+
+.app-header {
+  margin-bottom: 18px;
+}
+
+.header-content {
+  margin-bottom: 0;
+}
+
+.header-content h1 {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.brand-sub {
+  font-weight: 600;
+  font-size: 0.98rem;
+  color: #2563eb;
+  margin-left: 6px;
+}
+
+.header-content .subtitle {
+  font-size: 0.9rem;
+  color: #64748b;
+  margin-top: 3px;
+}
+
+.card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.card-header h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.card-caption {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+/* 카테고리 4카드 */
+.guide-cat-grid {
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.guide-cat-btn {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  padding: 14px 16px;
+  gap: 4px;
+}
+
+.guide-cat-btn:hover {
+  border-color: #93c5fd;
+  background: #f8fafc;
+}
+
+.guide-cat-btn.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.guide-cat-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.guide-cat-btn strong {
+  font-size: 1.02rem;
+  color: #0f172a;
+}
+
+.guide-cat-btn small {
+  font-size: 0.79rem;
+  color: #64748b;
+}
+
+/* 세부 방식 알약 */
+.guide-subtype-pills {
+  margin-bottom: 16px;
+}
+
+.guide-sub-pill {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 0.84rem;
+  padding: 7px 14px;
+}
+
+.guide-sub-pill:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.guide-sub-pill.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.guide-sub-tag {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+}
+
+.guide-sub-pill.active .guide-sub-tag {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* 입력 폼 & 셀렉트 */
+.lev-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.lev-field input,
+.lev-field select {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 9px 11px;
+}
+
+.lev-field input:focus,
+.lev-field select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* 시뮬레이터 결과 카드 */
+.lev-res-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.lev-res-box span {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.guide-sim-results .lev-res-box strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+/* 알림 배너 (라이트 고대비) */
+.guide-sim-alert.alert-safe {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.guide-sim-alert.alert-warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.guide-sim-alert.alert-danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+/* Q&A 영역 */
+.lev-qa-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.lev-quick-btn {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 6px 11px;
+  border-radius: 999px;
+  transition: all 0.15s;
+}
+
+.lev-quick-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.tag-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.chat-messages {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.chat-bubble.ai-bubble {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.chat-bubble.user-bubble {
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.88rem;
+}
+
+.chat-input-bar {
+  margin-top: 10px;
+}
+
+.chat-input-bar input {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+
+.chat-input-bar button {
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.chat-input-bar button:hover {
+  background: #1d4ed8;
+}
+
+/* 인라인 차트 (라이트) */
+.qa-inline-chart-wrap {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.qa-inline-chart-title {
+  color: #1d4ed8;
+}
+
+/* 용어 툴팁 (절제된 파란 점선) */
+.term-tip {
+  border-bottom: 1.5px dotted #2563eb;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.term-tip:hover,
+.term-tip:focus {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.term-tooltip-popup {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  color: #f8fafc;
+}
+
+/* 하단 보조 영역 & 푸터 */
+.guide-explain-main {
+  color: #334155;
+  font-size: 0.9rem;
+}
+
+.guide-explain-cols p,
+.guide-finding-grid p {
+  color: #475569;
+}
+
+.lev-kpi-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  box-shadow: none;
+}
+
+.lev-kpi-label {
+  color: #64748b;
+}
+
+.lev-kpi-desc {
+  color: #64748b;
+}
+
+.lev-text-sky { color: #2563eb; }
+.lev-text-amber { color: #d97706; }
+.lev-text-rose { color: #dc2626; }
+.lev-text-emerald { color: #059669; }
+
+.footer-sources-bar a {
+  color: #2563eb;
+}
+
+.footer-source-details summary {
+  color: #475569;
+}
+
+.footer-source-details summary:hover {
+  color: #2563eb;
+}
+
+.footer-source-details[open] .guide-source-table-wrap {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.guide-source-table {
+  color: #334155;
+}
+
+.guide-source-table th {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+/* 마크다운 Q&A 답변 가독성 보정 (라이트 고대비) */
+.chat-bubble.ai-bubble.markdown-body,
+.chat-bubble.ai-bubble.markdown-body p,
+.chat-bubble.ai-bubble.markdown-body li {
+  color: #1e293b;
+}
+
+.chat-bubble.ai-bubble.markdown-body h3,
+.chat-bubble.ai-bubble.markdown-body h4,
+.chat-bubble.ai-bubble.markdown-body strong {
+  color: #0f172a;
+}
+
+.chat-bubble.ai-bubble.markdown-body blockquote {
+  background: #f1f5f9;
+  border-left: 3px solid #2563eb;
+  color: #334155;
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-top: 8px;
+}
+
+.chat-bubble.ai-bubble.markdown-body code {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* 그리드 2열 중심 정렬 및 오버플로우 방지 */
+.lev-interactive-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.lev-sim-panel,
+.lev-qa-panel,
+.lev-field {
+  min-width: 0;
+}
+
+.lev-field input,
+.lev-field select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.lev-quick-btn {
+  text-align: left;
+  line-height: 1.35;
+}
+
+.guide-sub-pill.active .term-tip {
+  color: #ffffff;
+  border-bottom-color: rgba(255, 255, 255, 0.75);
+}
+
+.guide-sub-pill.active .term-tip:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.guide-sim-explain {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: #334155;
+}
+
+.guide-sim-explain-title {
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 6px;
+  font-size: 0.86rem;
+}
+
+.guide-sim-explain ul {
+  padding-left: 18px;
+  margin: 4px 0 6px;
+}
+
+.guide-sim-explain li {
+  margin-bottom: 3px;
+}
+
+.guide-sim-verdict-box {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.lev-field label[data-why] {
+  cursor: help;
+}
+
+@media (max-width: 900px) {
+  .guide-cat-grid { grid-template-columns: repeat(2, 1fr); }
+  .guide-explain-cols,
+  .guide-finding-grid,
+  .guide-sim-results { grid-template-columns: 1fr; }
+}

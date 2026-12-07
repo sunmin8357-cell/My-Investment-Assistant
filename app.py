@@ -15,12 +15,14 @@ from quant import (
 from dify_client import send_chat_analysis, send_chat_tech
 from leverage import (
     analyze_stock_leverage,
+    answer_category_qa,
     answer_deposit_vs_leverage_qa,
     answer_leverage_qa,
     get_asset_5y_benchmarks,
     get_bok_interest_rates,
     get_featured_leverage_stocks,
     get_macro_leverage_data,
+    get_project_analytics_summary,
 )
 
 # .env 환경변수 로드
@@ -395,6 +397,37 @@ def leverage_assets():
     except Exception as e:
         logger.error(f"[ERROR] GET /api/leverage/assets 오류: {str(e)}", exc_info=True)
         return jsonify({"error": f"자산 데이터 로드 오류: {str(e)}"}), 500
+
+
+@app.route('/api/leverage/analytics-summary', methods=['GET'])
+def leverage_analytics_summary():
+    """[전체 가이드] 원자료 메타데이터 · 통계 분석 요약 · 발견/한계 반환"""
+    try:
+        return jsonify(get_project_analytics_summary()), 200
+    except Exception as e:
+        logger.error(f"[ERROR] GET /api/leverage/analytics-summary 오류: {str(e)}", exc_info=True)
+        return jsonify({"error": f"통계 요약 로드 오류: {str(e)}"}), 500
+
+
+@app.route('/api/leverage/category-qa', methods=['POST'])
+def leverage_category_qa():
+    """[유형별 가이드 API] 4대 빚투 유형(주식·부동산·코인·기타) 초보자 Q&A"""
+    req_data = request.get_json(silent=True) or {}
+    question = (req_data.get('question') or req_data.get('message') or '').strip()
+    if not question:
+        return jsonify({"error": "질문 내용을 입력해주세요."}), 400
+    try:
+        res = answer_category_qa(
+            question=question,
+            category=req_data.get('category', 'stock'),
+            subtype=req_data.get('subtype', '신용융자'),
+            sim_summary=req_data.get('sim_summary', ''),
+            conversation_id=req_data.get('conversation_id', ''),
+        )
+        return jsonify(res), 200
+    except Exception as e:
+        logger.error(f"[ERROR] POST /api/leverage/category-qa 오류: {str(e)}", exc_info=True)
+        return jsonify({"error": f"유형별 Q&A 오류: {str(e)}"}), 500
 
 
 if __name__ == '__main__':

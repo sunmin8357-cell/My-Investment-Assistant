@@ -501,7 +501,7 @@ document.addEventListener("DOMContentLoaded", () => {
     sendQaQuery(q);
   });
 
-  document.querySelectorAll(".lev-quick-btn").forEach((btn) => {
+  document.querySelectorAll("#tab-leverage .lev-quick-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const q = btn.getAttribute("data-q");
       if (q) sendQaQuery(q);

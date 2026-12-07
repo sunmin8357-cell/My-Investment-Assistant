@@ -543,3 +543,250 @@ def get_asset_5y_benchmarks() -> dict:
         items = list(ex.map(_fetch_single_asset_5y, ASSET_BENCHMARKS))
     return {"assets": items}
 
+
+CATEGORY_GUIDE_CONTEXT = {
+    "stock": {
+        "title": "주식 투자 (빚투)",
+        "summary": "증권사 신용융자, 은행 신용대출·마이너스통장, 레버리지 ETF(2배·3배)를 통해 자기자본 이상으로 주식에 투자하는 방식입니다.",
+        "risks": "주가 하락 시 신용융자는 담보유지비율(통상 140%) 미달로 강제 반대매매 위험이 있고, 마이너스통장은 반대매매는 없지만 매달 이자가 누적됩니다. 레버리지 ETF는 횡보장에서 일간 변동성 끌림(음의 복리)으로 원금이 깎일 수 있습니다.",
+    },
+    "real_estate": {
+        "title": "부동산 투자 (주담대·갭투자)",
+        "summary": "주택담보대출(주담대)·전세퇴거자금 대출 또는 세입자 전세보증금을 레버리지(갭투자)로 활용해 아파트를 매수하는 방식입니다.",
+        "risks": "금리가 오르면 월 원리금 상환 부담(DSR)이 급증하고, 집값이나 전세가가 하락(역전세)하거나 세입자를 못 구하면 보증금 반환 자금 압박과 경매 위험이 생깁니다.",
+    },
+    "coin": {
+        "title": "코인(가상자산) 투자 (마진·선물 레버리지)",
+        "summary": "거래소에 증거금을 맡기고 2배~20배 이상의 레버리지로 가격 상승(롱) 또는 하락(숏)에 베팅하는 방식입니다.",
+        "risks": "가상자산은 24시간 거래되며 변동성이 매우 커서, 10배 레버리지 기준 약 9~10%만 반대로 움직여도 증거금 전액이 강제 청산(Liquidation)될 수 있습니다.",
+    },
+    "other": {
+        "title": "기타 자산 투자 (금·원자재·해외주식·채권·리츠)",
+        "summary": "금, 원자재, 해외주식, 펀드 등에 대출이나 레버리지 상품으로 투자하는 방식입니다.",
+        "risks": "금·채권 등 비교적 변동성이 낮은 자산이라도 차입 비율이 커지면 환율 변동·대출 금리 역마진·최대낙폭(MDD) 확대로 원금 손실이 커집니다.",
+    },
+}
+
+
+def get_project_analytics_summary() -> dict:
+    """
+    원자료(한국은행 ECOS + data/bok_interest_rates.csv)를 기반으로
+    핵심 통계 지표, 원자료 대조 값, 발견 1개 및 한계 1개를 계산해 반환합니다.
+    """
+    bok = get_bok_interest_rates()
+    latest = bok.get("latest", {})
+    base_rate = float(latest.get("base_rate", 3.25))
+    dep_rate = float(latest.get("deposit_rate", 3.60))
+    loan_rate = float(latest.get("loan_rate", 5.45))
+
+    # 핵심 지표 계산
+    rate_spread_pp = round(loan_rate - dep_rate, 2)
+    # 2배 레버리지(자기자본 100 + 대출 100) 시 예금 수익 + 대출 이자 상쇄 최소 수익률
+    hurdle_2x_bank = round((dep_rate + loan_rate) / 2.0, 2)
+    credit_rate = 9.2
+    hurdle_2x_credit = round((dep_rate + credit_rate) / 2.0, 2)
+
+    records = bok.get("records", [])
+    avg_loan_2y = round(sum(r["loan_rate"] for r in records) / len(records), 2) if records else loan_rate
+    avg_dep_2y = round(sum(r["deposit_rate"] for r in records) / len(records), 2) if records else dep_rate
+
+    return {
+        "problem_statement": (
+            "[초보·개인 투자자]가 [금리·변동성이 높은 상황에서 은행 대출이나 레버리지로 "
+            "주식·부동산·코인·기타 자산 중 어디에 얼마나 빌려 투자할지] 결정하기 어렵다. "
+            "우리 앱은 [한국은행 ECOS 금리 원자료와 FinanceDataReader 5년 실측 데이터]로 "
+            "[4대 빚투 유형별 수익·손실·청산·이자 부담]을 비교해 그 결정을 돕는다."
+        ),
+        "raw_sources": [
+            {
+                "name": "한국은행 ECOS 금리 원자료 (722Y001·121Y002·121Y006) + bok_interest_rates.csv",
+                "period": "2025.01 ~ 2026.11 (월별 23개 시점)",
+                "unit": "월별 연율 (%)",
+                "denominator": "예금은행 신규취급액 가중평균 금리",
+                "missing_handling": "ECOS Open API 미응답·지연 월은 로컬 CSV 스냅샷으로 보완",
+            },
+            {
+                "name": "FinanceDataReader 7대 자산 시세 (KS11·SPY·VNQ·329200·GLD·148070·BTC-USD)",
+                "period": "최근 5년 일별 거래일 기준",
+                "unit": "일별 수정종가 (KRW / USD)",
+                "denominator": "시작일 종가 대비 연평균 복리수익률(CAGR) 및 전고점 대비 최대낙폭(MDD)",
+                "missing_handling": "휴장일·결측 행은 .dropna()로 제거 후 실제 거래일 경과연수로 연환산",
+            },
+        ],
+        "stats": {
+            "base_rate": base_rate,
+            "deposit_rate": dep_rate,
+            "loan_rate": loan_rate,
+            "rate_spread_pp": rate_spread_pp,
+            "hurdle_2x_bank": hurdle_2x_bank,
+            "hurdle_2x_credit": hurdle_2x_credit,
+            "avg_loan_2y": avg_loan_2y,
+            "avg_dep_2y": avg_dep_2y,
+            "raw_verification": (
+                f"data/bok_interest_rates.csv ({latest.get('date', '2026-11')}) 원자료 대조: "
+                f"기준금리 {base_rate:.2f}%, 정기예금 {dep_rate:.2f}%, 가계대출 {loan_rate:.2f}%"
+            ),
+            "finding": (
+                f"최근 기준금리 {base_rate:.2f}%·가계대출 {loan_rate:.2f}% 환경에서 2배 레버리지(자본 1:대출 1)를 쓰면 "
+                f"정기예금({dep_rate:.2f}%)과 이자를 동시에 넘기기 위해 자산이 연 +{hurdle_2x_bank:.2f}%(신용융자 9.2% 기준 +{hurdle_2x_credit:.2f}%) 이상 올라야 본전입니다."
+            ),
+            "limitation": (
+                "과거 5년 일별 종가 기반 CAGR·MDD는 거래 수수료·세금, 부동산 전세보증금 반환(역전세) 유동성 위험, "
+                "레버리지 ETF의 일간 복리 끌림(변동성 손실)을 완전히 반영하지 못하므로 시뮬레이터에서 별도 확인해야 합니다."
+            ),
+        },
+        "bok_live": bok.get("ecos_live", False),
+    }
+
+
+def answer_category_qa(
+    question: str,
+    category: str = "stock",
+    subtype: str = "신용융자",
+    sim_summary: str = "",
+    conversation_id: str = "",
+) -> dict:
+    """
+    4대 빚투 유형(주식·부동산·코인·기타 자산)별 초보자 눈높이 Q&A 응답을 생성합니다.
+    """
+    guide = CATEGORY_GUIDE_CONTEXT.get(category, CATEGORY_GUIDE_CONTEXT["stock"])
+    bok = get_bok_interest_rates()
+    latest = bok.get("latest", {})
+
+    context_lines = [
+        f"- 투자 유형: {guide['title']} (세부 방식: {subtype})",
+        f"- 구조 요약: {guide['summary']}",
+        f"- 핵심 위험: {guide['risks']}",
+        f"- 현재 금리 기준 (한국은행 ECOS 원자료): 기준금리 {latest.get('base_rate', 3.25)}%, 예금 {latest.get('deposit_rate', 3.60)}%, 가계대출 {latest.get('loan_rate', 5.45)}%",
+    ]
+    if sim_summary:
+        context_lines.append(f"- 사용자 시뮬레이터 현재 설정: {sim_summary}")
+    context_lines.append("- 요청 톤: 금융 초보자가 이해하기 쉽게 비유와 쉬운 용어로 설명하고, 핵심 주의점을 짚어주세요.")
+
+    dify_res = send_chat_leverage(question, context_text="\n".join(context_lines), conversation_id=conversation_id)
+
+    # 질문 의도에 정확히 부합할 때만 시각화 차트 유형 결정 (억지/무조건 첨부 금지)
+    q_lower = question.replace(" ", "").lower()
+    chart_type = None
+    has_credit_loan = any(k in q_lower for k in ["신용대출", "마통", "마이너스통장"])
+    has_margin_loan = any(k in q_lower for k in ["신용융자", "증권사"])
+
+    if has_credit_loan and has_margin_loan:
+        chart_type = "credit_vs_margin"
+    elif any(k in q_lower for k in ["레버리지etf", "음의복리", "변동성끌림", "오래들고"]):
+        chart_type = "lev_etf_drag"
+    elif any(k in q_lower for k in ["역전세", "보증금부족"]) or ("갭투자" in q_lower and any(k in q_lower for k in ["하락", "빠지", "위험", "얼마"])):
+        chart_type = "re_gap_shortfall"
+    elif any(k in q_lower for k in ["월이자", "이자부담"]) or ("금리" in q_lower and any(k in q_lower for k in ["주담대", "올라", "오르", "상승"])):
+        chart_type = "re_rate_interest"
+    elif any(k in q_lower for k in ["청산", "강제청산"]) and any(k in q_lower for k in ["배율", "배", "몇%", "코인", "선물", "마진"]):
+        chart_type = "coin_liq"
+    elif any(k in q_lower for k in ["mdd", "예금", "수익률"]) and any(k in q_lower for k in ["금", "s&p", "미국", "국고채", "리츠", "비교", "안전"]):
+        chart_type = "other_assets"
+    elif category == "stock" and any(k in q_lower for k in ["손실", "반대매매", "증폭", "현금", "몇%"]) and not has_credit_loan:
+        chart_type = "stock_compare"
+
+    if not dify_res.get("error") and dify_res.get("answer"):
+        return {
+            "answer": dify_res["answer"],
+            "conversation_id": dify_res.get("conversation_id", ""),
+            "ai_used": True,
+            "ai_error": None,
+            "chart_type": chart_type,
+        }
+
+    # 질문 의도 기반 초보자 맞춤 응답 생성 (Dify 미설정 시)
+    base_r = latest.get("base_rate", 3.25)
+    dep_r = latest.get("deposit_rate", 3.60)
+    loan_r = latest.get("loan_rate", 5.45)
+    sim_block = f"- **내 시뮬레이션 기준**: {sim_summary}" if sim_summary else ""
+
+    if any(k in q_lower for k in ["신용대출", "마통", "마이너스통장"]):
+        answer_lines = [
+            "### 💬 신용대출·마이너스통장 주식 투자, 괜찮을까?",
+            f"결론부터 말씀드리면 **초보자에게는 신중해야 하는 고위험 선택**입니다. 한국은행 기준 시중 가계대출 평균 금리가 **연 {loan_r}%** 수준이기 때문입니다.",
+            "",
+            "- **증권사 신용융자보다 나은 점**: 주가가 떨어졌다고 증권사가 주식을 강제로 팔아버리는 **반대매매**는 일어나지 않습니다.",
+            f"- **반드시 조심해야 할 점**: 주가가 오르지 않아도 **매달 대출 이자**(연 {loan_r}% 수준)가 꼬박꼬박 나가고, 주식이 반 토막 나도 **빌린 빚 원금은 1원도 줄어들지 않고 그대로 남습니다**.",
+            f"- **예금 대비 기준**: 안전한 예금(연 {dep_r}%)보다 이득을 보려면, 투자 수익률이 대출 이자 + 예금 수익 이상을 꾸준히 넘어야 합니다.",
+            sim_block,
+        ]
+    elif any(k in q_lower for k in ["레버리지etf", "음의복리", "오래들고", "2배", "3배"]):
+        answer_lines = [
+            "### 💬 레버리지 ETF, 오래 들고 있어도 될까?",
+            "결론부터 말씀드리면 **장기 보유는 비추천**입니다. 레버리지 ETF는 기간 전체가 아니라 **'하루(일간)' 등락률의 2배·3배**를 따라가기 때문입니다.",
+            "",
+            "- **왜 횡보장에서 손해가 날까? (음의 복리)**: 지수가 하루 +5% 올랐다가 다음 날 -4.76% 내려 제자리로 돌아와도, 2배 상품은 계산 구조상 원금이 조금씩 깎여 나갑니다.",
+            "- **언제만 쓸까?**: 상승 추세가 아주 뚜렷한 짧은 기간에만 소액으로 활용하는 것이 안전합니다.",
+            sim_block,
+        ]
+    elif any(k in q_lower for k in ["반대매매", "담보", "신용융자"]):
+        answer_lines = [
+            "### 💬 신용융자와 반대매매, 언제 일어나나요?",
+            "**신용융자**는 증권사에서 돈을 빌려 주식을 사는 방식이라, 내 계좌 가치가 일정 기준(**담보유지비율 140%**) 밑으로 떨어지면 **증권사가 내 주식을 강제로 팔아 빚을 갚는 반대매매**가 발생합니다.",
+            "",
+            "- **보통 몇 % 떨어지면 위험할까?**: 내 돈 45% + 빌린 돈 55% 수준이면 주가가 약 **-30% 안팎** 하락할 때 반대매매 구간에 들어갑니다. (대출 비중이 더 높으면 -15%만 빠져도 위험해집니다.)",
+            "- **금리 부담**: 증권사 신용융자 이자는 보통 **연 7%~9%대**로 은행 대출보다 비쌉니다.",
+            sim_block,
+        ]
+    elif any(k in q_lower for k in ["역전세", "갭투자"]):
+        answer_lines = [
+            "### 💬 갭투자에서 역전세가 나면 어떻게 되나요?",
+            "**갭투자**는 세입자의 전세보증금을 레버리지로 쓰는 구조라, 만기 때 전세 시세가 내려가면(**역전세**) **집주인이 차액만큼 현금을 직접 구해서 세입자에게 돌려줘야 합니다**.",
+            "",
+            "- **현금이 부족하면?**: 보증금을 못 돌려주면 전세퇴거대출을 받거나 집이 경매로 넘어갈 수 있어, 반드시 여유 현금을 확보하고 접근해야 합니다.",
+            sim_block,
+        ]
+    elif any(k in q_lower for k in ["ltv", "dsr"]):
+        answer_lines = [
+            "### 💬 주담대 받을 때 LTV·DSR이 쉽게 무슨 뜻인가요?",
+            "- **LTV (주택담보인정비율)**: 집값 대비 최대 몇 %까지 대출을 받을 수 있는지 뜻합니다. (예: 6억 원 집에서 LTV 60%면 최대 3.6억 원 대출 가능)",
+            "- **DSR (총부채원리금상환비율)**: 내 연 소득 대비 모든 대출의 연간 원금+이자 상환액 비율입니다. 소득에 비해 빚이 너무 많으면 대출 한도가 줄어듭니다.",
+            sim_block,
+        ]
+    elif any(k in q_lower for k in ["주담대", "금리", "월이자"]):
+        answer_lines = [
+            "### 💬 주담대와 금리 상승, 월 이자 부담은 얼마나 커질까?",
+            f"현재 한국은행 기준금리 **{base_r}%** 환경에서 대출 금리가 1~2%p만 올라도 매달 나가는 고정 이자가 수십만 원씩 늘어납니다.",
+            "- 예를 들어 3.5억 원을 빌렸을 때 금리가 연 3.5%에서 5.5%로 오르면, 월 이자만 약 **102만 원 → 160만 원**으로 불어납니다.",
+            "- 실거주 목적이라도 내 월급에서 원리금을 무리 없이 감당할 수 있는지 먼저 계산해 봐야 합니다.",
+            sim_block,
+        ]
+    elif any(k in q_lower for k in ["청산", "코인", "선물", "마진"]):
+        answer_lines = [
+            "### 💬 코인 레버리지·강제 청산, 얼마나 위험할까?",
+            "코인 선물 레버리지는 **'100 ÷ 배수' %**만큼만 반대로 움직여도 내 증거금이 0원이 되며 **강제 청산**됩니다.",
+            "",
+            "- **예시**: 10배 레버리지는 코인이 **-10%**, 20배는 **-5%**만 하락해도 내 원금이 전부 사라집니다. (수수료·유지증거금 때문에 실제로는 그보다 조금 더 빨리 청산됩니다.)",
+            "- **초보자 결론**: 코인은 24시간 변동성이 매우 크므로, 자는 사이에도 청산될 수 있는 선물 레버리지보다 감당 가능한 소액 현물이 안전합니다.",
+            sim_block,
+        ]
+    elif any(k in q_lower for k in ["금", "s&p", "미국", "국고채", "예금", "비교", "mdd"]):
+        answer_lines = [
+            f"### 💬 안정적인 자산(금·미국 S&P500·국고채), 대출받아 투자해도 될까?",
+            f"결론부터 말씀드리면 **대출 금리(현재 평균 연 {loan_r}%)보다 자산의 기대수익률이 확실히 높지 않다면 그냥 예금(연 {dep_r}%)이 낫습니다**.",
+            "",
+            "- **역마진 주의**: 국고채나 리츠처럼 수익률이 대출 금리(5.45%)와 비슷하거나 낮은 자산에 빚을 내서 넣으면, 이자만 내고 손해를 볼 수 있습니다.",
+            "- **하락장(MDD) 체크**: 미국 S&P500이나 금도 과거 5년 동안 최대 **-18% ~ -25%** 이상 빠진 적이 있으므로, 빌린 돈 비중이 크면 하락장에서 버티기 어렵습니다.",
+            sim_block,
+        ]
+    else:
+        answer_lines = [
+            f"### 💬 {guide['title']} — {subtype}, 해도 될까요?",
+            f"핵심 판단 기준은 **'대출 이자(현재 평균 연 {loan_r}%)를 넘길 수 있는지'**와 **'하락장에서 내 돈이 버틸 수 있는지'** 두 가지입니다.",
+            "",
+            f"- **구조**: {guide['summary']}",
+            f"- **가장 조심할 점**: {guide['risks']}",
+            f"- **예금 대비 체크**: 안전한 정기예금(연 {dep_r}%) 대신 빚투를 선택하려면, 하락 시 손실 폭과 매달 나가는 이자를 감당할 여유 자금이 꼭 있어야 합니다.",
+            sim_block,
+        ]
+
+    fallback_md = "\n".join([line for line in answer_lines if line is not None])
+    return {
+        "answer": fallback_md,
+        "conversation_id": conversation_id,
+        "ai_used": False,
+        "ai_error": None,
+        "chart_type": chart_type,
+    }
+

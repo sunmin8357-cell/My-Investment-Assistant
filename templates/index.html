@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>나의 투자도우미 (My Investment Assistant)</title>
+  <title>빌려도 될까? — Leverage Lab</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
   <link rel="stylesheet" href="/static/style.css">
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -17,433 +18,191 @@
     <header class="app-header">
       <div class="header-content">
         <div>
-          <h1>💳 빚투 진단 &amp; 예금 vs 레버리지 시뮬레이터</h1>
-          <p class="subtitle">한국은행 ECOS 금리 원자료 · FinanceDataReader 7대 자산 실측 데이터 · Dify AI 진단</p>
-        </div>
-        <div class="header-extra">
-          <a href="/test" target="_blank" class="tool-test-link" title="1차에 만든 순수 데이터 수집기 단독 실행">
-            🛠️ 수집도구 원본 (/test)
-          </a>
+          <h1>빌려도 될까? <span class="brand-sub">Leverage Lab</span></h1>
+          <p class="subtitle">주식 · 부동산 · 코인 · 기타 자산 — 빚내서 투자할 때 얼마나 벌고 얼마나 위험한지 쉽게 확인하세요</p>
         </div>
       </div>
-
-      <!-- 2탭 네비게이션 버튼 -->
-      <nav class="tab-nav">
-        <button type="button" class="tab-btn active" data-tab="tab-leverage">
-          <span class="tab-icon">💳</span> 탭 1. 빚투 진단 대시보드 <span class="badge-quant">실시간 연동</span>
-        </button>
-        <button type="button" class="tab-btn" data-tab="tab-deposit-sim">
-          <span class="tab-icon">🛡️</span> 탭 2. 예금 vs 5대 자산 <span class="badge-quant">ECOS · FDR</span>
-        </button>
-      </nav>
     </header>
 
     <!-- 공통 알림 박스 -->
     <div id="global-alert" class="alert-box" style="display: none;"></div>
 
     <!-- ====================================================================
-         [탭 4] 빚투(레버리지 투자) 진단 대시보드 (실시간 FDR·시세 연동)
+         [탭 1] 빚을 내서 하는 투자(4대 유형) 시뮬레이터 · Q&A · 가이드
          ==================================================================== -->
-    <section id="tab-leverage" class="tab-content active">
-      <!-- 히어로 배너 -->
-      <div class="card lev-hero-card">
-        <div class="lev-hero-badge">📊 FreeSIS · KRX · 금감원 · FDR 실시간 데이터 기반</div>
-        <h2>빚투(레버리지 투자), 합리적 선택인가? — 데이터 기반 진단 대시보드</h2>
-        <p>
-          개인의 신용융자(빚투)와 기업의 전략적 레버리지는 구조가 다릅니다.
-          최신 거시 시장 데이터와 <strong>실시간 종목 시세·변동성·MDD</strong>를 결합해 내 계좌의 반대매매 위험을 직접 진단해 보세요.
-        </p>
-        <div class="lev-hero-meta">
-          <span id="lev-kospi-status" class="lev-status-pill">⏳ KOSPI·신용 데이터 불러오는 중...</span>
-          <button type="button" id="lev-refresh-btn" class="lev-btn-secondary">🔄 실시간 데이터 새로고침</button>
-        </div>
+    <section id="tab-guide" class="tab-content active">
+      <!-- 1. 최상단: 4대 빚투 유형 선택 + 세부 방식 -->
+      <div class="guide-cat-grid">
+        <button type="button" class="card guide-cat-btn active" data-cat="stock">
+          <span class="guide-cat-badge">01 · 주식</span>
+          <strong>주식 투자</strong>
+          <small>신용융자 · 마통 · 레버리지 ETF</small>
+        </button>
+        <button type="button" class="card guide-cat-btn" data-cat="real_estate">
+          <span class="guide-cat-badge">02 · 부동산</span>
+          <strong>부동산 투자</strong>
+          <small>주담대 · 전세퇴거대출 · 갭투자</small>
+        </button>
+        <button type="button" class="card guide-cat-btn" data-cat="coin">
+          <span class="guide-cat-badge">03 · 가상자산</span>
+          <strong>코인 투자</strong>
+          <small>마진 거래 · 선물 레버리지</small>
+        </button>
+        <button type="button" class="card guide-cat-btn" data-cat="other">
+          <span class="guide-cat-badge">04 · 기타 자산</span>
+          <strong>기타 자산 투자</strong>
+          <small>금 · 해외주식 · 리츠 · 국고채</small>
+        </button>
       </div>
 
-      <!-- 핵심 통계 KPI 4카드 -->
-      <div class="lev-kpi-grid">
-        <div class="card lev-kpi-card">
-          <span class="lev-kpi-label">청년층(20대) 빚투 손실률</span>
-          <strong class="lev-kpi-val lev-text-rose">3.2배</strong>
-          <span class="lev-kpi-desc">금융감독원 표본 분석 · 타 연령대 대비</span>
-        </div>
-        <div class="card lev-kpi-card">
-          <span class="lev-kpi-label">신용거래융자 잔고 추이</span>
-          <strong class="lev-kpi-val lev-text-sky">36.7 → 24.99조</strong>
-          <span class="lev-kpi-desc">고점 대비 -31.9% 급감 (FreeSIS 기준)</span>
-        </div>
-        <div class="card lev-kpi-card">
-          <span class="lev-kpi-label">반대매매 기준 · 평균 금리</span>
-          <strong class="lev-kpi-val lev-text-amber">140% / 연 9.2%</strong>
-          <span class="lev-kpi-desc">보증금률 45% 기준, -30% 하락 시 청산 위험</span>
-        </div>
-        <div class="card lev-kpi-card">
-          <span class="lev-kpi-label">과잉 차입기업 이자보상배율</span>
-          <strong class="lev-kpi-val lev-text-emerald">0.24배</strong>
-          <span class="lev-kpi-desc">C사 기준 영업이익(207억) &lt; 이자(846억)</span>
-        </div>
-      </div>
+      <div id="guide-subtype-pills" class="guide-subtype-pills"></div>
 
-      <!-- 거시 시장 & 손실 증폭 차트 2열 -->
-      <div class="lev-two-col">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>① 최근 1년 코스피 지수 vs 신용거래융자 잔고</h3>
-              <span class="card-caption">FDR 실시간 KOSPI 월별 종가(좌축) 및 FreeSIS 신용잔고(우축)</span>
-            </div>
-          </div>
-          <div class="lev-chart-box">
-            <canvas id="lev-macro-chart"></canvas>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>② 주가 하락 시 계좌 손실 증폭 비교</h3>
-              <span class="card-caption">현금 100% vs 신용융자(보증금률 45%, 2.22배 레버리지)</span>
-            </div>
-          </div>
-          <div class="lev-chart-box">
-            <canvas id="lev-loss-chart"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- 기업 레버리지 비교 차트 -->
-      <div class="card" style="margin-top: 18px;">
-        <div class="card-header">
-          <div>
-            <h3>③ 기업 레버리지 건전성 비교 (DART 재무 지표 기준)</h3>
-            <span class="card-caption">분기 영업이익 vs 분기 순이자비용 (단위: 10억 원)</span>
-          </div>
-        </div>
-        <div class="lev-chart-box-sm">
-          <canvas id="lev-corp-chart"></canvas>
-        </div>
-      </div>
-
-      <!-- 실시간 종목 검색 + Q&A + 반대매매 시뮬레이터 -->
-      <div class="lev-interactive-grid">
-        <!-- 좌측: 종목 선택 & Q&A -->
-        <div class="card lev-qa-panel">
-          <div class="card-header">
-            <div>
-              <h3>🤖 실시간 종목별 빚투 데이터 Q&amp;A</h3>
-              <span class="card-caption">종목을 선택하거나 직접 검색하면 실시간 시세·변동성·MDD를 반영합니다</span>
-            </div>
-          </div>
-
-          <form id="lev-search-form" class="lev-search-bar">
-            <input type="text" id="lev-stock-input" placeholder="종목명·코드·티커 검색 (예: 한미반도체, 삼성전자, NVDA)" autocomplete="off">
-            <button type="submit" id="lev-search-btn">조회</button>
-          </form>
-
-          <div id="lev-stock-chips" class="lev-stock-chips"></div>
-
-          <div class="quick-prompt-chips" style="margin-top: 10px;">
-            <span class="tag-label">빠른 질문:</span>
-            <button type="button" class="lev-quick-btn" data-q="이 종목의 반대매매 위험도와 1년 최대 낙폭(MDD)을 알려줘">반대매매·MDD</button>
-            <button type="button" class="lev-quick-btn" data-q="현재 설정된 금리 기준으로 본전 수익률과 이자 부담이 궁금해">이자·본전 수익률</button>
-            <button type="button" class="lev-quick-btn" data-q="신용잔고 현황과 레버리지 투자 적합성을 진단해줘">신용잔고·종합진단</button>
-          </div>
-
-          <div id="lev-chat-messages" class="chat-messages" style="height: 280px; margin-top: 10px;">
-            <div class="chat-bubble ai-bubble markdown-body">
-              안녕하세요! 위 종목 카드를 클릭하거나 원하는 종목을 검색한 뒤 질문을 입력하면 <strong>실시간 시세·변동성·시뮬레이터 설정</strong>을 바탕으로 빚투 위험을 진단해 드립니다.
-            </div>
-          </div>
-
-          <form id="lev-chat-form" class="chat-input-bar">
-            <input type="text" id="lev-chat-input" placeholder="선택된 종목의 빚투 위험, 반대매매, 이자 부담 질문하기..." autocomplete="off">
-            <button type="submit">질문</button>
-          </form>
-        </div>
-
-        <!-- 우측: 반대매매 & 생존 시뮬레이터 -->
+      <!-- 2. 핵심 작업 공간(스크롤 없이 바로): 맞춤형 시뮬레이터 + 종류별 Q&A -->
+      <div class="lev-interactive-grid" style="margin-bottom: 18px;">
         <div class="card lev-sim-panel">
           <div class="card-header">
             <div>
-              <h3>🧮 나의 빚투 생존 &amp; 반대매매 시뮬레이터</h3>
-              <span class="card-caption">자기자본·대출금·금리·담보유지비율에 따른 강제 청산 주가 계산</span>
-            </div>
-            <span id="lev-sim-risk-badge" class="lev-risk-badge">계산 중</span>
-          </div>
-
-          <div class="lev-sim-form">
-            <div class="lev-form-row">
-              <div class="lev-field">
-                <label for="lev-sim-stock-select">대상 종목</label>
-                <select id="lev-sim-stock-select"></select>
-              </div>
-              <div class="lev-field">
-                <label for="lev-sim-price">매수 기준 주가 (<span id="lev-sim-currency">원</span>)</label>
-                <input type="number" id="lev-sim-price" value="58400" min="1" step="100">
-              </div>
-            </div>
-
-            <div class="lev-slider-block">
-              <div class="lev-slider-head">
-                <label for="lev-sim-own">자기자본 (내 돈)</label>
-                <strong><span id="lev-own-label">1,000</span>만 원</strong>
-              </div>
-              <input type="range" id="lev-sim-own" min="100" max="10000" step="100" value="1000">
-            </div>
-
-            <div class="lev-slider-block">
-              <div class="lev-slider-head">
-                <label for="lev-sim-loan">신용융자 대출금 (빚)</label>
-                <strong><span id="lev-loan-label">1,000</span>만 원</strong>
-              </div>
-              <input type="range" id="lev-sim-loan" min="0" max="10000" step="100" value="1000">
-              <span id="lev-max-loan-hint" class="lev-hint">보증금률 45% 기준 최대 약 1,222만 원</span>
-            </div>
-
-            <div class="lev-form-row">
-              <div class="lev-field">
-                <label for="lev-sim-rate">연 신용이자율 (%)</label>
-                <input type="number" id="lev-sim-rate" value="9.2" min="0" max="25" step="0.1">
-              </div>
-              <div class="lev-field">
-                <label for="lev-sim-maint">담보유지비율 (%)</label>
-                <input type="number" id="lev-sim-maint" value="140" min="100" max="200" step="5">
-              </div>
+              <h3>내 돈 · 빌린 돈 계산해보기</h3>
             </div>
           </div>
-
-          <!-- 시뮬레이션 결과 -->
-          <div class="lev-sim-results">
-            <div class="lev-res-box">
-              <span>총 매수금액 / 레버리지</span>
-              <strong id="lev-res-total">-</strong>
-              <small id="lev-res-leverage">-</small>
-            </div>
-            <div class="lev-res-box">
-              <span>1년 본전(손익분기) 주가</span>
-              <strong id="lev-res-breakeven">-</strong>
-              <small id="lev-res-breakeven-pct">-</small>
-            </div>
-            <div class="lev-res-box lev-res-danger">
-              <span>반대매매 발동 주가</span>
-              <strong id="lev-res-liq">-</strong>
-              <small id="lev-res-drop">-</small>
-            </div>
-          </div>
-
-          <div class="lev-gauge-wrap">
-            <div class="lev-gauge-head">
-              <span>생존 여유폭 게이지</span>
-              <span id="lev-gauge-text">-</span>
-            </div>
-            <div class="lev-gauge-track">
-              <div id="lev-gauge-bar" class="lev-gauge-fill" style="width: 50%;"></div>
-            </div>
-          </div>
-
-          <p id="lev-sim-verdict" class="lev-verdict-text"></p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         [탭 5] 예금 유지 vs 5대 자산 레버리지(빚투) 의사결정 시뮬레이터
-         ==================================================================== -->
-    <section id="tab-deposit-sim" class="tab-content">
-      <div class="card lev-hero-card">
-        <div class="lev-hero-badge">🏦 한국은행 기준금리 · 5대 자산 과거 변동성 비교</div>
-        <h2>예금 유지 vs 5대 자산 레버리지(빚투) 의사결정 도우미</h2>
-        <p>
-          한국은행 금리(기준·예금·가계대출)와 5대 자산(주식·리츠·금·채권·코인) 과거 변동성 데이터를 바탕으로,
-          대출을 내어 투자할지 안전하게 예금을 유지할지 손익과 최대낙폭(MDD)을 비교합니다.
-        </p>
-      </div>
-
-      <!-- 상단 4 KPI 카드 (클릭 시 쉬운 설명 모달 표시) -->
-      <div class="lev-kpi-grid">
-        <div class="card lev-kpi-card lev-kpi-clickable" data-kpi="base" role="button" tabindex="0">
-          <span class="lev-kpi-label">한국은행 기준금리 (원자료) 💡</span>
-          <strong class="lev-kpi-val lev-text-sky" id="dep-kpi-base-rate">3.25%</strong>
-          <span class="lev-kpi-desc" id="dep-kpi-base-desc">2026.11.26 금통위 결정 기준 · 클릭해 설명 보기</span>
-        </div>
-        <div class="card lev-kpi-card lev-kpi-clickable" data-kpi="deposit" role="button" tabindex="0">
-          <span class="lev-kpi-label">시중은행 정기예금 평균 💡</span>
-          <strong class="lev-kpi-val lev-text-emerald" id="dep-kpi-deposit-rate">3.60%</strong>
-          <span class="lev-kpi-desc">무위험 현금 유지 시 기대 수익률 · 클릭해 설명 보기</span>
-        </div>
-        <div class="card lev-kpi-card lev-kpi-clickable" data-kpi="loan" role="button" tabindex="0">
-          <span class="lev-kpi-label">가계대출 / 신용융자 평균 금리 💡</span>
-          <strong class="lev-kpi-val lev-text-rose" id="dep-kpi-loan-rate">5.45% ~ 9.2%</strong>
-          <span class="lev-kpi-desc">빚투 시 반드시 넘어야 할 최소 허들 · 클릭해 설명 보기</span>
-        </div>
-        <div class="card lev-kpi-card lev-kpi-clickable" data-kpi="breakeven" role="button" tabindex="0">
-          <span class="lev-kpi-label">선택 자산 손익분기 수익률 💡</span>
-          <strong class="lev-kpi-val lev-text-amber" id="dep-kpi-breakeven">+5.85%</strong>
-          <span class="lev-kpi-desc">예금 수익 + 대출 이자 감당 최소선 · 클릭해 설명 보기</span>
-        </div>
-      </div>
-
-      <!-- KPI 쉬운 설명 인라인/모달 패널 -->
-      <div id="dep-kpi-modal" class="dep-kpi-modal" style="display: none;">
-        <div class="dep-kpi-modal-content card">
-          <div class="dep-kpi-modal-head">
-            <h4 id="dep-kpi-modal-title">금리 지표 쉬운 설명</h4>
-            <button type="button" id="dep-kpi-modal-close" class="dep-modal-close">✕ 닫기</button>
-          </div>
-          <p id="dep-kpi-modal-body" class="dep-kpi-modal-body"></p>
-        </div>
-      </div>
-
-      <!-- 최근 2년 한국은행 기준금리 · 예금 · 가계대출 금리 추이 차트 -->
-      <div class="card" style="margin-bottom: 18px;">
-        <div class="card-header">
-          <div>
-            <h3>📈 최근 2년 한국은행 기준금리 · 예금 · 가계대출 금리 추이 (2025.01 ~ 2026.11)</h3>
-            <span class="card-caption" id="dep-bok-source">한국은행 ECOS · 금융·경제 스냅샷(A4) 원자료 CSV 연동</span>
-          </div>
-        </div>
-        <div class="lev-chart-box-sm">
-          <canvas id="dep-bok-trend-chart"></canvas>
-        </div>
-      </div>
-
-      <!-- 좌측 시뮬레이터 + 우측 Q&A -->
-      <div class="lev-interactive-grid">
-        <div class="card lev-sim-panel">
-          <div class="card-header">
-            <div>
-              <h3>📊 예금 유지 vs 자산·대출비율별 손익 비교</h3>
-              <span class="card-caption">5대 자산의 과거 5년 연평균 수익률 및 최대낙폭(MDD) 기준</span>
-            </div>
-          </div>
-
-          <div class="lev-sim-form">
-            <div class="lev-form-row">
-              <div class="lev-field">
-                <label for="dep-asset-select">투자 대상 자산</label>
-                <select id="dep-asset-select">
-                  <option value="stock" data-ret="8.5" data-mdd="-35">국내외 주식 (연 +8.5% / 최대낙폭 -35%)</option>
-                  <option value="reits" data-ret="5.8" data-mdd="-28">부동산 리츠 (연 +5.8% / 최대낙폭 -28%)</option>
-                  <option value="gold" data-ret="9.2" data-mdd="-18">금 현물·ETF (연 +9.2% / 최대낙폭 -18%)</option>
-                  <option value="bond" data-ret="4.1" data-mdd="-14">국고채·우량채권 (연 +4.1% / 최대낙폭 -14%)</option>
-                  <option value="coin" data-ret="22.0" data-mdd="-72">가상자산·코인 (연 +22.0% / 최대낙폭 -72%)</option>
-                </select>
-              </div>
-              <div class="lev-field">
-                <label for="dep-equity-input">내 순수 자본금 (만 원)</label>
-                <input type="number" id="dep-equity-input" value="1000" min="100" step="100">
-              </div>
-            </div>
-
-            <div class="lev-slider-block">
-              <div class="lev-slider-head">
-                <label for="dep-lev-range">대출(레버리지) 비율</label>
-                <strong id="dep-lev-label">50% (500만 원 차입)</strong>
-              </div>
-              <input type="range" id="dep-lev-range" min="0" max="200" step="10" value="50">
-            </div>
-
-            <div class="lev-form-row">
-              <div class="lev-field">
-                <label for="dep-loan-rate-input">적용 대출 금리 (연 %)</label>
-                <input type="number" id="dep-loan-rate-input" value="6.5" min="1" max="15" step="0.1">
-              </div>
-              <div class="lev-field">
-                <label for="dep-rate-input">비교 예금 금리 (연 %)</label>
-                <input type="number" id="dep-rate-input" value="3.1" min="0" max="10" step="0.1">
-              </div>
-            </div>
-          </div>
-
-          <div class="lev-chart-box" style="height: 220px; margin-top: 14px;">
-            <canvas id="dep-compare-chart"></canvas>
-          </div>
-
-          <div class="lev-form-row" style="margin-top: 14px;">
-            <div class="lev-res-box" style="border-color: rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.08);">
-              <span>🛡️ 선택 1. 안전하게 예금 유지</span>
-              <strong id="dep-res-profit" class="lev-text-emerald">+31.0만 원</strong>
-              <small id="dep-res-desc" style="color: var(--text-secondary);">원금 손실 위험 0%</small>
-            </div>
-            <div class="lev-res-box" style="border-color: rgba(167, 139, 250, 0.45); background: rgba(139, 92, 246, 0.08);">
-              <span>⚡ 선택 2. 대출 레버리지 투자 (1년 후)</span>
-              <strong id="dep-lev-profit" class="lev-text-sky">+95.0만 원</strong>
-              <small id="dep-lev-desc" style="color: var(--text-secondary);">-</small>
-            </div>
-          </div>
+          <div id="guide-sim-controls" class="lev-sim-form"></div>
+          <div id="guide-sim-results" class="guide-sim-results"></div>
+          <div id="guide-sim-alert" class="guide-sim-alert"></div>
+          <div id="guide-sim-explain" class="guide-sim-explain"></div>
         </div>
 
         <div class="card lev-qa-panel">
           <div class="card-header">
             <div>
-              <h3>💬 레버리지·예금 선택 집중 Q&amp;A</h3>
-              <span class="card-caption">현재 설정된 자산·대출비율·금리 조건을 반영해 진단합니다</span>
+              <h3>쉽게 물어보기 (Q&amp;A)</h3>
+              <span class="card-caption">질문하면 쉬운 설명과 함께 이해를 돕는 그래프도 보여드립니다</span>
             </div>
           </div>
-
-          <div class="quick-prompt-chips">
-            <span class="tag-label">빠른 질문:</span>
-            <button type="button" class="dep-preset-btn lev-quick-btn" data-q="현재 금리로 이 자산에 레버리지 투자하는 게 예금보다 나을까?">예금 vs 레버리지</button>
-            <button type="button" class="dep-preset-btn lev-quick-btn" data-q="대출 금리 대비 역마진 위험이 얼마나 되나요?">역마진 위험</button>
-            <button type="button" class="dep-preset-btn lev-quick-btn" data-q="과거 최대낙폭(MDD) 발생 시 원금이 얼마나 손실되나요?">최대낙폭 손실</button>
-          </div>
-
-          <div id="dep-chat-box" class="chat-messages" style="height: 330px; margin-top: 10px;">
+          <div id="guide-quick-questions" class="quick-prompt-chips"></div>
+          <div id="guide-chat-messages" class="chat-messages" style="height: 270px; margin-top: 10px;">
             <div class="chat-bubble ai-bubble markdown-body">
-              안녕하세요! 좌측 시뮬레이터에 설정된 <strong>자산·대출비율·한국은행 금리 기준</strong>을 바탕으로, 예금 유지 대비 대출 투자의 타당성과 하락 위험을 진단해 드립니다.
+              위에서 <strong>투자 종류</strong>를 고르고 시뮬레이터를 조절하거나 궁금한 점을 질문해 보세요. 점선 밑줄 용어(<span class="term-tip" data-term="반대매매" tabindex="0">반대매매</span>·<span class="term-tip" data-term="역전세" tabindex="0">역전세</span>·<span class="term-tip" data-term="강제 청산" tabindex="0">강제 청산</span>)에 마우스를 올리면 쉬운 뜻이 뜹니다.
             </div>
           </div>
-
-          <form id="dep-chat-form" class="chat-input-bar">
-            <input type="text" id="dep-user-question" placeholder="예: 대출금리 7%일 때 금 투자 레버리지 괜찮을까?" autocomplete="off">
-            <button type="submit">진단하기</button>
+          <form id="guide-chat-form" class="chat-input-bar">
+            <input type="text" id="guide-chat-input" placeholder="예: 지금 조건으로 빚내서 투자해도 괜찮을까요?" autocomplete="off">
+            <button type="submit">질문하기</button>
           </form>
         </div>
       </div>
 
-      <!-- 원자료 출처 및 FinanceDataReader 7대 자산 실측 비교 -->
-      <div class="card" style="margin-top: 18px;">
-        <div class="card-header">
+      <!-- 3. 보조 정보(하단 배치): 선택한 유형 핵심 요약 & 원자료 통계 분석 -->
+      <div class="card guide-explain-card" style="margin-bottom: 18px;">
+        <div class="card-header" style="margin-bottom: 8px;">
           <div>
-            <h3>📚 원자료 출처 및 주요 자산 5년 실측 데이터 (ECOS · FinanceDataReader)</h3>
-            <span class="card-caption">한국은행 ECOS Open API 직접 확인 링크 및 FinanceDataReader 기반 5년 연평균 수익률(CAGR)·최대낙폭(MDD)</span>
+            <h3 id="guide-explain-title">📈 주식 투자 — [신용융자]</h3>
+            <p id="guide-explain-desc" class="guide-explain-main" style="margin: 4px 0 0;"></p>
           </div>
         </div>
-
-        <div id="dep-fdr-assets-grid" class="lev-stock-chips" style="margin-bottom: 14px;">
-          <div class="lev-chip-card"><div class="lev-chip-top"><span>⏳ FinanceDataReader 7대 자산 5년 실측치 불러오는 중...</span></div></div>
-        </div>
-
-        <div class="lev-sources-grid">
-          <div class="lev-res-box">
-            <span>1. 한국은행 경제통계시스템 (ECOS) — 금리 원자료</span>
-            <ul class="lev-source-links">
-              <li><a href="https://ecos.bok.or.kr" target="_blank" rel="noopener">한국은행 ECOS 포털 메인</a></li>
-              <li><a href="https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/722Y001/M/202601/202610/0101000" target="_blank" rel="noopener">한국은행 기준금리 (722Y001 / 0101000) JSON</a></li>
-              <li><a href="https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/121Y006/M/202601/202610/BECBLA03" target="_blank" rel="noopener">예금은행 가계대출 금리(신규취급액, 121Y006 / BECBLA03) JSON</a></li>
-              <li><a href="https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/121Y002/M/202601/202610/BEABAA2" target="_blank" rel="noopener">예금은행 저축성수신(예금) 금리(신규취급액, 121Y002 / BEABAA2) JSON</a></li>
-            </ul>
+        <details class="footer-source-details" style="display: block; margin-bottom: 0;">
+          <summary style="font-size: 0.84rem; font-weight: 600;">📖 초보자 장점 · 주의할 위험 · 핵심 체크 펼쳐보기</summary>
+          <div class="guide-explain-cols" style="margin-top: 10px;">
+            <div class="lev-res-box">
+              <span>✅ 왜 활용할까? (장점)</span>
+              <p id="guide-explain-pros"></p>
+            </div>
+            <div class="lev-res-box" style="border-color: rgba(251, 113, 133, 0.45);">
+              <span>🚨 가장 조심할 위험</span>
+              <p id="guide-explain-risk"></p>
+            </div>
+            <div class="lev-res-box" style="border-color: rgba(251, 191, 36, 0.45);">
+              <span>🔍 초보자 핵심 체크</span>
+              <p id="guide-explain-check"></p>
+            </div>
           </div>
-          <div class="lev-res-box">
-            <span>2. 주요 자산 가격 원자료 — FinanceDataReader</span>
-            <ul class="lev-source-links">
-              <li><a href="https://github.com/FinanceData/FinanceDataReader" target="_blank" rel="noopener">FinanceDataReader GitHub 저장소</a></li>
-              <li><a href="https://finance.yahoo.com/quote/%5EKS11" target="_blank" rel="noopener">코스피 (KS11)</a> · <a href="https://finance.yahoo.com/quote/SPY" target="_blank" rel="noopener">미국 S&amp;P 500 ETF (SPY)</a></li>
-              <li><a href="https://finance.yahoo.com/quote/VNQ" target="_blank" rel="noopener">미국 리츠 ETF (VNQ)</a> · <a href="https://finance.naver.com/item/main.naver?code=329200" target="_blank" rel="noopener">TIGER 리츠부동산인프라 (329200)</a></li>
-              <li><a href="https://finance.yahoo.com/quote/GLD" target="_blank" rel="noopener">금 ETF (GLD)</a> · <a href="https://finance.naver.com/item/main.naver?code=148070" target="_blank" rel="noopener">KIWOOM 국고채10년 (148070)</a> · <a href="https://finance.yahoo.com/quote/BTC-USD" target="_blank" rel="noopener">비트코인 (BTC-USD)</a></li>
-            </ul>
-          </div>
-        </div>
+        </details>
       </div>
+
+      <details class="card" style="margin-bottom: 18px; padding: 14px 18px;">
+        <summary style="cursor: pointer; font-weight: 700; font-size: 0.92rem; color: #38bdf8;">
+          🧭 문제 정의 및 한국은행 ECOS · FDR 원자료 통계 분석 요약 보기
+        </summary>
+        <div style="margin-top: 12px;">
+          <p id="guide-problem-statement" style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5;">
+            [초보·개인 투자자]가 [금리·변동성이 높은 상황에서 은행 대출이나 레버리지로 주식·부동산·코인·기타 자산 중 어디에 얼마나 빌려 투자할지] 결정하기 어렵다.
+            우리 앱은 [한국은행 ECOS 금리 원자료와 FinanceDataReader 5년 실측 데이터]로 [4대 빚투 유형별 수익·손실·청산·이자 부담]을 비교해 그 결정을 돕는다.
+          </p>
+          <div class="lev-kpi-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 12px;">
+            <div class="card lev-kpi-card">
+              <span class="lev-kpi-label">기준금리 / 가계대출 평균 금리</span>
+              <strong class="lev-kpi-val lev-text-sky" id="stat-bok-latest">3.25% / 5.45%</strong>
+              <span class="lev-kpi-desc" id="stat-raw-verification">한국은행 ECOS · CSV (2026-11) 원자료 대조</span>
+            </div>
+            <div class="card lev-kpi-card">
+              <span class="lev-kpi-label">2배 레버리지 <span class="term-tip" data-term="손익분기 수익률" tabindex="0">손익분기 수익률</span></span>
+              <strong class="lev-kpi-val lev-text-amber" id="stat-hurdle-2x">연 +4.53%</strong>
+              <span class="lev-kpi-desc">예금 수익(3.60%) + 대출 이자(5.45%) 상쇄 최소선</span>
+            </div>
+            <div class="card lev-kpi-card">
+              <span class="lev-kpi-label">예대금리차 (대출 - 예금)</span>
+              <strong class="lev-kpi-val lev-text-rose" id="stat-spread">1.85%p</strong>
+              <span class="lev-kpi-desc">이 차이 이상 초과수익이 나야 <span class="term-tip" data-term="역마진" tabindex="0">역마진</span> 회피</span>
+            </div>
+          </div>
+          <div class="guide-finding-grid">
+            <div>
+              <strong>📌 통계 분석 핵심 발견:</strong>
+              <p id="stat-finding-text">기준금리 3.25%·가계대출 5.45% 환경에서 2배 레버리지를 쓰면 정기예금과 이자를 동시에 넘기기 위해 자산이 연 +4.53% 이상 올라야 본전입니다.</p>
+            </div>
+            <div>
+              <strong>⚠️ 데이터의 한계:</strong>
+              <p id="stat-limitation-text">과거 5년 일별 종가 기반 CAGR·MDD는 거래 수수료·세금, 부동산 전세보증금 반환(역전세) 유동성 위험, 레버리지 ETF의 일간 복리 끌림을 완전히 반영하지 못합니다.</p>
+            </div>
+          </div>
+        </div>
+      </details>
     </section>
 
-    <!-- 최하단 푸터 -->
-    <footer class="app-footer">
-      <p>나의 투자도우미 (My Investment Assistant) • Educational Quant &amp; AI Platform</p>
+    <!-- 공통 하단 원자료 출처 (컴팩트 푸터 + 펼치기) -->
+    <footer class="app-footer" id="global-data-sources">
+      <div class="footer-sources-bar">
+        <span>📚 <strong>자료 출처:</strong></span>
+        <a href="https://ecos.bok.or.kr" target="_blank" rel="noopener">한국은행 ECOS</a> (2025.01~2026.11) ·
+        <a href="https://github.com/FinanceData/FinanceDataReader" target="_blank" rel="noopener">FinanceDataReader</a> (5년 일별) ·
+        <a href="https://freesis.kofia.or.kr" target="_blank" rel="noopener">FreeSIS</a> ·
+        <a href="https://opendart.fss.or.kr" target="_blank" rel="noopener">DART</a>
+      </div>
+      <details class="footer-source-details">
+        <summary>데이터 기준 · 단위 · 결측 처리 명세 보기</summary>
+        <div class="guide-source-table-wrap">
+          <table class="guide-source-table">
+            <thead>
+              <tr>
+                <th>원자료 출처</th>
+                <th>기간</th>
+                <th>분석 단위</th>
+                <th>분모 · 계산 기준</th>
+                <th>결측 처리</th>
+              </tr>
+            </thead>
+            <tbody id="global-sources-tbody">
+              <tr>
+                <td><strong>한국은행 ECOS (722Y001·121Y002·121Y006) + bok_interest_rates.csv</strong></td>
+                <td>2025.01 ~ 2026.11</td>
+                <td>월별 연율 (%)</td>
+                <td>예금은행 신규취급액 가중평균</td>
+                <td>API 미응답 월은 CSV 스냅샷 보완</td>
+              </tr>
+              <tr>
+                <td><strong>FinanceDataReader 7대 자산 (KS11·SPY·VNQ·329200·GLD·148070·BTC-USD)</strong></td>
+                <td>최근 5년 일별</td>
+                <td>일별 수정종가</td>
+                <td>CAGR · 전고점 대비 MDD</td>
+                <td>.dropna() 후 실제 거래일 기준 산출</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <p class="footer-copy">나의 투자도우미 (My Investment Assistant) • Educational Quant &amp; AI Platform</p>
     </footer>
   </div>
 
-  <script src="/static/app.js"></script>
-  <script src="/static/leverage.js"></script>
-  <script src="/static/deposit_sim.js"></script>
+  <script src="/static/guide_all.js"></script>
 </body>
 </html>
