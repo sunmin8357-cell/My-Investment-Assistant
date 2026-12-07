@@ -22,11 +22,18 @@ from quant import get_benchmark_comparison, is_us_stock, resolve_stock_code
 logger = logging.getLogger(__name__)
 
 
-def _ask_gemini_qa(question: str, context_text: str) -> str | None:
-    """Vercel 환경변수 GEMINI_API_KEY를 사용해 어떤 질문이든 자유롭게 답변을 생성합니다."""
-    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
-    if not api_key or api_key == "AQ.Ab8RN6IT0XXthCOev36eIAQfZSeuDp9no1LPAvLVwrXADS4VnA":
-        return None
+def _get_gemini_api_key() -> str:
+    key = (os.environ.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip().strip('"').strip("'")
+    if not key or key == "your_gemini_api_key_here":
+        return ""
+    return key
+
+
+def _ask_gemini_qa(question: str, context_text: str) -> tuple[str | None, str | None]:
+    """Vercel 환경변수 GEMINI_API_KEY로 답변을 생성하고, 실패 시 (None, 오류사유)를 반환합니다."""
+    api_key = _get_gemini_api_key()
+    if not api_key:
+        return None, "GEMINI_API_KEY가 서버 환경 변수에 없습니다."
 
     prompt = (
         "너는 초보 개인투자자를 돕는 친절하고 명확한 금융·레버리지 투자 Q&A 도우미야.\n"
@@ -36,7 +43,8 @@ def _ask_gemini_qa(question: str, context_text: str) -> str | None:
         f"[사용자 질문]\n{question}"
     )
 
-    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+    last_error = "알 수 없는 Gemini API 오류"
+    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         try:
             res = requests.post(
@@ -51,10 +59,19 @@ def _ask_gemini_qa(question: str, context_text: str) -> str | None:
                     parts = candidates[0].get("content", {}).get("parts") or []
                     text = "".join(p.get("text", "") for p in parts).strip()
                     if text:
-                        return text
+                        return text, None
+                last_error = f"{model_name}: 빈 응답 반환"
+            else:
+                err_msg = ""
+                try:
+                    err_msg = res.json().get("error", {}).get("message", "")
+                except Exception:
+                    err_msg = res.text[:150]
+                last_error = f"{model_name} HTTP {res.status_code}: {err_msg}"
         except Exception as e:
-            logger.warning(f"[GEMINI_QA] {model_name} 호출 실패: {e}")
-    return None
+            last_error = f"{model_name} 연결 오류: {str(e)}"
+            logger.warning(f"[GEMINI_QA] {last_error}")
+    return None, last_error
 
 
 FEATURED_CREDIT_META = {
@@ -335,7 +352,7 @@ def answer_leverage_qa(raw_query: str, question: str, sim_params: dict | None = 
     ]
     context_text = "\n".join(context_lines)
 
-    gemini_ans = _ask_gemini_qa(question, context_text)
+    gemini_ans, gemini_err = _ask_gemini_qa(question, context_text)
     if gemini_ans:
         return {
             "stock": stock,
@@ -362,6 +379,8 @@ def answer_leverage_qa(raw_query: str, question: str, sim_params: dict | None = 
         f"- **현재가**: {price_str} ({'+' if stock['change_pct'] >= 0 else ''}{stock['change_pct']:.2f}%) | **위험등급**: **{stock['risk_level']}**",
         f"- **1년 실측 리스크**: 변동성 **{stock.get('volatility_pct')}%** · MDD **{stock.get('mdd_pct')}%** · 베타 **{stock.get('beta')}**",
         f"- **반대매매 시뮬레이션**: 현재가 대비 **{drop_margin:.1f}%** 하락한 **{liq_str}** 도달 시 반대매매 발동 (연간 이자 약 **{annual_interest:.1f}만 원**, 본전 **+{breakeven_pct:.2f}%**)",
+        "",
+        f"> ⚠️ **AI 호출 참고**: {gemini_err or dify_res.get('error')}",
     ]
     fallback_md = "\n".join(fallback_lines)
     return {
@@ -370,7 +389,7 @@ def answer_leverage_qa(raw_query: str, question: str, sim_params: dict | None = 
         "answer_markdown": fallback_md,
         "conversation_id": conversation_id,
         "ai_used": False,
-        "ai_error": dify_res.get("error"),
+        "ai_error": gemini_err or dify_res.get("error"),
     }
 
 
@@ -415,7 +434,7 @@ def answer_deposit_vs_leverage_qa(
         "mdd_roi": round(mdd_roi, 1),
     }
 
-    gemini_ans = _ask_gemini_qa(question, context_text)
+    gemini_ans, gemini_err = _ask_gemini_qa(question, context_text)
     if gemini_ans:
         return {
             "answer": gemini_ans,
@@ -450,13 +469,15 @@ def answer_deposit_vs_leverage_qa(
         f"- **최소 손익분기 수익률**: 연 **+{breakeven_ret:.2f}%** 이상 상승해야 예금+이자를 상쇄합니다.",
         f"- **기대 성과 비교**: {verdict}",
         f"- **최대낙폭(MDD {asset_mdd:.0f}%) 시나리오**: 원금 대비 **{mdd_roi:.1f}% ({mdd_loss:,.1f}만 원)** 손실 위험이 있습니다.",
+        "",
+        f"> ⚠️ **AI 호출 참고**: {gemini_err or dify_res.get('error')}",
     ]
 
     return {
         "answer": "\n".join(fallback_lines),
         "conversation_id": conversation_id,
         "ai_used": False,
-        "ai_error": dify_res.get("error"),
+        "ai_error": gemini_err or dify_res.get("error"),
         "metrics": metrics,
     }
 
@@ -667,7 +688,6 @@ def answer_category_qa(
 ) -> dict:
     """
     4대 빚투 유형(주식·부동산·코인·기타 자산)별 자유 질문 Q&A 응답을 생성합니다.
-    GEMINI_API_KEY가 있으면 어떤 질문이든 Gemini가 직접 답변하고, 없을 때만 기본 가이드를 반환합니다.
     """
     guide = CATEGORY_GUIDE_CONTEXT.get(category, CATEGORY_GUIDE_CONTEXT["stock"])
     bok = get_bok_interest_rates()
@@ -707,7 +727,7 @@ def answer_category_qa(
     elif category == "stock" and any(k in q_lower for k in ["손실", "반대매매", "증폭", "현금", "몇%"]) and not has_credit_loan:
         chart_type = "stock_compare"
 
-    gemini_ans = _ask_gemini_qa(question, context_text)
+    gemini_ans, gemini_err = _ask_gemini_qa(question, context_text)
     if gemini_ans:
         return {
             "answer": gemini_ans,
@@ -737,12 +757,12 @@ def answer_category_qa(
         f"- **금리 참고**: 현재 정기예금 평균 연 `{dep_r}%`, 가계대출 평균 연 `{loan_r}%` 수준입니다.",
         sim_block,
         "",
-        "> ⚠️ 자유 질문 AI 응답을 활성화하려면 Vercel 환경 변수에 `GEMINI_API_KEY`를 등록해 주세요.",
+        f"> ⚠️ **AI 호출 실패 원인**: {gemini_err or dify_res.get('error')}",
     ]
     return {
         "answer": "\n".join([line for line in fallback_lines if line is not None]),
         "conversation_id": conversation_id,
         "ai_used": False,
-        "ai_error": "GEMINI_API_KEY_NOT_SET",
+        "ai_error": gemini_err or dify_res.get("error"),
         "chart_type": chart_type,
     }
