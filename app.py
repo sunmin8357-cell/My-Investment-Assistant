@@ -1,6 +1,6 @@
 import os
 import logging
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, redirect, render_template, render_template_string, request, session
 from dotenv import load_dotenv
 
 from collector import fetch_stock_data, fetch_us_stock_data
@@ -35,7 +35,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = Flask(__name__)
+app = Flask(__name__)app.secret_key = os.environ.get("SECRET_KEY", "myy3-pin-secret-key")
 
 # ==============================================================================
 # 페이지 라우트
@@ -50,7 +50,36 @@ def index():
         "message": "My Investment Assistant Server is running.",
         "status": "ready"
     })
+PIN_LOGIN_HTML = """
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>비밀번호 입력</title></head>
+<body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;background:#f8fafc;">
+  <form method="post" action="/unlock-pin" style="background:#fff;padding:28px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);text-align:center;">
+    <h3 style="margin-top:0;">4자리 비밀번호</h3>
+    <input type="password" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" required
+           style="font-size:20px;text-align:center;letter-spacing:8px;padding:8px 12px;width:130px;border:1px solid #cbd5e1;border-radius:8px;">
+    <br><br>
+    <button type="submit" style="padding:10px 22px;background:#2563eb;color:#fff;border:none;border-radius:8px;cursor:pointer;">입장</button>
+    {% if error %}<p style="color:#ef4444;font-size:13px;margin-top:10px;">{{ error }}</p>{% endif %}
+  </form>
+</body>
+</html>
+"""
 
+@app.before_request
+def check_app_pin():
+    expected_pin = os.environ.get("APP_PIN")
+    if expected_pin and not session.get("pin_ok") and request.path != "/unlock-pin":
+        return render_template_string(PIN_LOGIN_HTML)
+
+@app.route("/unlock-pin", methods=["POST"])
+def unlock_pin():
+    expected_pin = os.environ.get("APP_PIN", "")
+    if request.form.get("pin") == expected_pin:
+        session["pin_ok"] = True
+        return redirect("/")
+    return render_template_string(PIN_LOGIN_HTML, error="4자리 비밀번호가 틀렸습니다.")
 @app.route('/test')
 def collector_test():
     """기존 1차 종목 데이터 수집기 단독 검증 전용 화면 (영구 보존)"""
