@@ -44,7 +44,7 @@ def _ask_gemini_qa(question: str, context_text: str) -> tuple[str | None, str | 
     )
 
     last_error = "알 수 없는 Gemini API 오류"
-   for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite"):
+    for model_name in ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         try:
             res = requests.post(
