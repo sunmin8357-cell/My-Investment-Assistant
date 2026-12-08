@@ -36,7 +36,17 @@
     "원리금": "빌린 돈의 원금과 이자를 합친 금액입니다.",
     "깡통주택": "집값이 떨어져 집을 팔아도 대출금이나 전세보증금을 다 갚지 못하는 위험한 상태입니다.",
     "파생상품": "주식·지수·원자재 같은 기초 자산의 가격 움직임에 따라 가치가 결정되도록 만든 금융 상품(선물·옵션·레버리지 등)입니다. 적은 돈으로 큰 거래를 할 수 있어 위험도 큽니다.",
-    "신용대출": "집이나 주식 같은 담보 없이 내 신용(직장·소득·신용점수)만 믿고 은행에서 빌리는 대출입니다."
+    "신용대출": "집이나 주식 같은 담보 없이 내 신용(직장·소득·신용점수)만 믿고 은행에서 빌리는 대출입니다.",
+    "기준금리": "한국은행이 시중 금리의 기준점으로 정하는 대표 금리입니다. 기준금리가 오르면 은행 대출 금리와 예금 금리도 함께 오릅니다.",
+    "가계대출": "개인이 집을 사거나 생활·투자 자금으로 쓰기 위해 은행 등 금융기관에서 빌리는 대출입니다.",
+    "정기예금": "은행에 일정 기간 돈을 맡기고 약속된 이자를 받는, 원금 손실 위험이 거의 없는 안전한 상품입니다.",
+    "기대수익률": "과거 데이터나 시장 상황을 바탕으로 앞으로 얻을 수 있을 것으로 예상되는 평균 수익률입니다.",
+    "유지증거금": "레버리지 거래 포지션을 강제 청산당하지 않고 계속 유지하기 위해 계좌에 최소한으로 남아 있어야 하는 돈입니다.",
+    "현물": "돈을 빌리거나 레버리지를 쓰지 않고, 내 돈 그대로 실제 주식이나 코인을 직접 사고파는 거래입니다.",
+    "차입": "이자를 주기로 약속하고 남(은행·증권사 등)의 돈을 빌려오는 것입니다.",
+    "전세가율": "집값(매매가) 대비 전세보증금이 차지하는 비율입니다. 전세가율이 높을수록 집값이 조금만 떨어져도 역전세 위험이 큽니다.",
+    "순자산": "총자산(보유한 주식·집 등)에서 빌린 돈(대출금·전세보증금)을 뺀 진짜 내 몫입니다.",
+    "변동성": "가격이 짧은 기간 동안 얼마나 크게 위아래로 출렁이는지를 나타내는 위험 지표입니다."
   };
 
   window.GLOSSARY_TERMS = GLOSSARY;
@@ -263,6 +273,18 @@
     let fdrAssetsCache = [];
     let bokRatesCache = { base_rate: 3.25, deposit_rate: 3.60, loan_rate: 5.45 };
     let guideConversationId = "";
+    const CAT_LABELS = {
+      stock: "01 · 주식 투자",
+      real_estate: "02 · 부동산 투자",
+      coin: "03 · 코인 투자",
+      other: "04 · 기타 자산 투자"
+    };
+    const chatHistoryByCat = {
+      stock: [],
+      real_estate: [],
+      coin: [],
+      other: []
+    };
 
     const subtypeWrap = document.getElementById("guide-subtype-pills");
     const explainTitle = document.getElementById("guide-explain-title");
@@ -276,9 +298,239 @@
     const simExplainBox = document.getElementById("guide-sim-explain");
 
     const quickBtnsWrap = document.getElementById("guide-quick-questions");
+    const qaPanel = document.getElementById("guide-qa-panel");
+    const newChatBtn = document.getElementById("guide-new-chat-btn");
+    const historyToggleBtn = document.getElementById("guide-history-toggle");
+    const historyPopover = document.getElementById("guide-history-popover");
+    const expandChatBtn = document.getElementById("guide-expand-chat-btn");
+    const expandChatLabel = document.getElementById("guide-expand-chat-label");
+    const historySessionList = document.getElementById("guide-history-session-list");
+    const historyMoreBtn = document.getElementById("guide-history-more-btn");
+    const historyClearBtn = document.getElementById("guide-qa-history-clear");
     const chatBox = document.getElementById("guide-chat-messages");
     const chatForm = document.getElementById("guide-chat-form");
     const chatInput = document.getElementById("guide-chat-input");
+    const SESSIONS_KEY = "leverage_lab_sessions_v1";
+    let showAllSessions = false;
+    let currentSessionIdByCat = { stock: null, real_estate: null, coin: null, other: null };
+    let modalBackdrop = null;
+
+    function loadSessions() {
+      try {
+        const raw = localStorage.getItem(SESSIONS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveSessions(list) {
+      try {
+        localStorage.setItem(SESSIONS_KEY, JSON.stringify(list.slice(0, 30)));
+      } catch (_) {}
+    }
+
+    function appendFollowUps(bubbleEl, followUps) {
+      if (!Array.isArray(followUps) || !followUps.length) return;
+      const fuWrap = document.createElement("div");
+      fuWrap.className = "qa-followup-wrap";
+      fuWrap.innerHTML = `<div class="qa-followup-title">💡 이어서 이런 것도 궁금할 수 있어요</div>`;
+      const btnRow = document.createElement("div");
+      btnRow.className = "qa-followup-btns";
+      followUps.forEach((fq) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "qa-followup-btn";
+        b.textContent = fq;
+        b.addEventListener("click", () => {
+          if (fq.includes("상황(시드·성향)을 말하고")) {
+            chatInput.value = "직장인이고 시드 1,000만 원 있는데, 원금 크게 안 잃으면서 투자할 방법 추천해줘";
+            chatInput.focus();
+            return;
+          }
+          chatInput.value = fq;
+          chatForm.dispatchEvent(new Event("submit"));
+        });
+        btnRow.appendChild(b);
+      });
+      fuWrap.appendChild(btnRow);
+      bubbleEl.appendChild(fuWrap);
+    }
+
+    function renderSessionList() {
+      if (!historySessionList) return;
+      const sessions = loadSessions();
+      if (!sessions.length) {
+        historySessionList.innerHTML = `<div class="qa-pop-empty">아직 나눈 대화가 없습니다.</div>`;
+        if (historyMoreBtn) historyMoreBtn.style.display = "none";
+        if (historyClearBtn) historyClearBtn.style.display = "none";
+        return;
+      }
+
+      const visibleCount = showAllSessions ? sessions.length : 5;
+      const sliced = sessions.slice(0, visibleCount);
+      const currId = currentSessionIdByCat[activeCat];
+
+      historySessionList.innerHTML = sliced
+        .map(
+          (s) => `
+          <button type="button" class="qa-pop-item ${s.id === currId ? "active" : ""}" data-sid="${s.id}" title="${s.title}">
+            <span class="qa-pop-item-icon">≡</span>
+            <span class="qa-pop-item-title">${s.title}</span>
+            <span class="qa-pop-item-cat">${(CAT_LABELS[s.category] || "").replace(/^\d+\s*·\s*/, "")}</span>
+          </button>`
+        )
+        .join("");
+
+      if (historyMoreBtn) {
+        historyMoreBtn.style.display = sessions.length > 5 ? "flex" : "none";
+        historyMoreBtn.querySelector("span").textContent = showAllSessions ? "··· 접기" : `··· 채팅 더보기 (${sessions.length - 5})`;
+      }
+      if (historyClearBtn) historyClearBtn.style.display = "inline-block";
+
+      historySessionList.querySelectorAll(".qa-pop-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sid = btn.getAttribute("data-sid");
+          const sess = loadSessions().find((x) => x.id === sid);
+          if (!sess) return;
+          if (historyPopover) historyPopover.style.display = "none";
+
+          if (sess.category && sess.category !== activeCat) {
+            const targetBtn = document.querySelector(`.guide-cat-btn[data-cat="${sess.category}"]`);
+            if (targetBtn) targetBtn.click();
+          }
+
+          currentSessionIdByCat[sess.category] = sess.id;
+          chatHistoryByCat[sess.category] = [];
+          chatBox.innerHTML = "";
+
+          (sess.messages || []).forEach((m) => {
+            if (m.sender === "user") {
+              const u = document.createElement("div");
+              u.className = "chat-bubble user-bubble";
+              u.textContent = m.text;
+              chatBox.appendChild(u);
+              chatHistoryByCat[sess.category].push(u);
+            } else {
+              const a = document.createElement("div");
+              a.className = "chat-bubble ai-bubble markdown-body";
+              a.innerHTML = typeof marked !== "undefined" && marked.parse ? marked.parse(m.text || "") : m.text || "";
+              window.highlightGlossaryTerms(a);
+              if (m.chartType) appendInlineQaChart(a, m.chartType);
+              appendFollowUps(a, m.followUps);
+              chatBox.appendChild(a);
+              chatHistoryByCat[sess.category].push(a);
+            }
+          });
+          chatBox.scrollTop = chatBox.scrollHeight;
+          renderSessionList();
+        });
+      });
+    }
+
+    function recordSessionTurn(category, question, aiData) {
+      const sessions = loadSessions();
+      let sid = currentSessionIdByCat[category];
+      let sess = sid ? sessions.find((s) => s.id === sid) : null;
+
+      if (!sess) {
+        sid = `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        currentSessionIdByCat[category] = sid;
+        sess = {
+          id: sid,
+          category,
+          title: question.length > 26 ? question.slice(0, 26) + "…" : question,
+          updatedAt: Date.now(),
+          messages: []
+        };
+        sessions.unshift(sess);
+      } else {
+        sess.updatedAt = Date.now();
+        const idx = sessions.indexOf(sess);
+        if (idx > 0) {
+          sessions.splice(idx, 1);
+          sessions.unshift(sess);
+        }
+      }
+
+      sess.messages.push({ sender: "user", text: question });
+      sess.messages.push({
+        sender: "ai",
+        text: aiData.answer || "",
+        chartType: aiData.chart_type || null,
+        followUps: aiData.follow_ups || []
+      });
+      saveSessions(sessions);
+      renderSessionList();
+    }
+
+    function toggleExpandChat(forceState) {
+      if (!qaPanel) return;
+      const next = typeof forceState === "boolean" ? forceState : !qaPanel.classList.contains("qa-expanded-modal");
+      if (next) {
+        qaPanel.classList.add("qa-expanded-modal");
+        if (!modalBackdrop) {
+          modalBackdrop = document.createElement("div");
+          modalBackdrop.className = "qa-modal-backdrop";
+          modalBackdrop.addEventListener("click", () => toggleExpandChat(false));
+          document.body.appendChild(modalBackdrop);
+        }
+        if (expandChatLabel) expandChatLabel.textContent = "기본 크기로 닫기";
+      } else {
+        qaPanel.classList.remove("qa-expanded-modal");
+        if (modalBackdrop) {
+          modalBackdrop.remove();
+          modalBackdrop = null;
+        }
+        if (expandChatLabel) expandChatLabel.textContent = "채팅 크게 보기";
+      }
+      if (historyPopover) historyPopover.style.display = "none";
+    }
+
+    if (historyToggleBtn && historyPopover) {
+      historyToggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = historyPopover.style.display === "block";
+        if (!isOpen) renderSessionList();
+        historyPopover.style.display = isOpen ? "none" : "block";
+      });
+      document.addEventListener("click", (e) => {
+        if (historyPopover.style.display === "block" && !historyPopover.contains(e.target) && e.target !== historyToggleBtn) {
+          historyPopover.style.display = "none";
+        }
+      });
+    }
+
+    if (expandChatBtn) {
+      expandChatBtn.addEventListener("click", () => toggleExpandChat());
+    }
+
+    if (newChatBtn) {
+      newChatBtn.addEventListener("click", () => {
+        currentSessionIdByCat[activeCat] = null;
+        chatHistoryByCat[activeCat] = [];
+        renderChatForCategory();
+        if (historyPopover) historyPopover.style.display = "none";
+      });
+    }
+
+    if (historyMoreBtn) {
+      historyMoreBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        showAllSessions = !showAllSessions;
+        renderSessionList();
+      });
+    }
+
+    if (historyClearBtn) {
+      historyClearBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        saveSessions([]);
+        currentSessionIdByCat = { stock: null, real_estate: null, coin: null, other: null };
+        renderSessionList();
+      });
+    }
+    renderSessionList();
 
     // 초기 원자료 통계 요약 및 FDR 자산 벤치마크 로드
     loadAnalyticsSummary();
@@ -358,9 +610,28 @@
       return cat.subtypes[activeSubtypeIdx] || cat.subtypes[0];
     }
 
+    function renderChatForCategory() {
+      const history = chatHistoryByCat[activeCat] || [];
+      chatBox.innerHTML = "";
+      if (history.length === 0) {
+        const welcome = document.createElement("div");
+        welcome.className = "chat-bubble ai-bubble markdown-body";
+        welcome.innerHTML = `현재 <strong>${CAT_LABELS[activeCat]}</strong> 전용 Q&amp;A입니다. 좌측 시뮬레이터를 조절하거나 <strong>${CAT_LABELS[activeCat]}</strong>에 대해 궁금한 점을 질문해 보세요.`;
+        chatBox.appendChild(welcome);
+        window.highlightGlossaryTerms(welcome);
+        return;
+      }
+      history.forEach((node) => chatBox.appendChild(node));
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
     function renderCategoryView() {
       const cat = CATEGORIES[activeCat];
       const sub = getCurrentSubtype();
+
+      const qaBadge = document.getElementById("guide-qa-active-cat");
+      if (qaBadge) qaBadge.textContent = CAT_LABELS[activeCat];
+      renderChatForCategory();
 
       // 세부 방식 탭(알약) 렌더
       subtypeWrap.innerHTML = cat.subtypes
@@ -862,38 +1133,56 @@
       Chart.defaults.color = "#475569";
 
       let title = "";
+      let desc = "";
       let config = null;
 
       if (chartType === "credit_vs_margin") {
         const loanR = bokRatesCache.loan_rate || 5.45;
         const marginR = 9.2;
-        title = `⚖️ 시각화: 은행 신용대출(연 ${loanR}%) vs 증권사 신용융자(연 ${marginR}% · 반대매매)`;
-        const drops = [0, -10, -20, -30, -40];
+        title = `⚖️ 신용대출 vs 신용융자: 하락 후 반등 시 내 돈 변화 (1,000만 투자 기준)`;
+        desc = `주가가 -30%까지 떨어졌다가 원래대로 반등할 때, 신용대출(파랑)은 버텨서 회복하지만 신용융자(빨강)는 -30%에서 강제 매도(반대매매)되어 반등해도 원금을 못 찾습니다.`;
         config = {
-          type: "bar",
+          type: "line",
           data: {
-            labels: ["주가 0%", "주가 -10%", "주가 -20%", "주가 -30% (반대매매선)", "주가 -40%"],
+            labels: ["시작(0%)", "하락(-15%)", "폭락(-30% · 반대매매!)", "반등(-10%)", "원래 주가 회복(0%)"],
             datasets: [
               {
-                label: `은행 신용대출 (연 ${loanR}% · 반대매매 없음)`,
-                data: drops.map((d) => Number(Math.max(-100, d * 2 - loanR).toFixed(1))),
-                backgroundColor: "rgba(56, 189, 248, 0.78)"
+                label: `은행 신용대출 (연 ${loanR}% · 버티기 가능)`,
+                data: [1000, 673, 345, 745, 945],
+                borderColor: "#2563eb",
+                backgroundColor: "rgba(37, 99, 235, 0.1)",
+                borderWidth: 2.5,
+                tension: 0.2,
+                pointRadius: 4
               },
               {
-                label: `증권사 신용융자 (연 ${marginR}% · -30% 강제매도)`,
-                data: drops.map((d) => Number(Math.max(-100, d * 2 - marginR).toFixed(1))),
-                backgroundColor: "rgba(244, 63, 94, 0.82)"
+                label: `증권사 신용융자 (연 ${marginR}% · -30% 강제청산)`,
+                data: [1000, 654, 308, 308, 308],
+                borderColor: "#e11d48",
+                backgroundColor: "rgba(225, 29, 72, 0.1)",
+                borderWidth: 2.5,
+                borderDash: [5, 4],
+                tension: 0.2,
+                pointRadius: 4
               }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            scales: { y: { min: -100, max: 10, ticks: { callback: (v) => v + "%" }, grid: { color: "rgba(15,23,42,0.08)" } } }
+            scales: {
+              y: {
+                min: 0,
+                max: 1100,
+                ticks: { callback: (v) => v.toLocaleString() + "만" },
+                grid: { color: "rgba(15,23,42,0.08)" }
+              }
+            }
           }
         };
       } else if (chartType === "lev_etf_drag") {
-        title = "📉 시각화: 횡보장 음의 복리(변동성 끌림) 비교";
+        title = "📉 횡보장 음의 복리(변동성 끌림): 지수는 제자리인데 내 돈만 줄어드는 모습";
+        desc = "주가가 매일 +5% 올랐다 -5% 내리기를 반복하며 제자리에 있어도, 2배·3배 상품은 시간이 지날수록 원금이 야금야금 깎입니다.";
         const labels = ["시작", "2일", "4일", "6일", "8일", "10일", "12일", "14일"];
         const calcPath = (mult) => {
           const arr = [100];
@@ -924,7 +1213,8 @@
         const s = getSimState();
         const rateUsed = typeof s.rate === "number" && !isNaN(s.rate) ? s.rate : 5.45;
         const levRatio = s.own > 0 ? (s.own + (s.loan || 0)) / s.own : 2;
-        title = `📉 시각화: 주가 하락 시 내 원금 손실 증폭 (현금 1배 vs ${levRatio.toFixed(1)}배, 이자 ${rateUsed}%)`;
+        title = `📉 내 돈 손실 비교: 주가가 떨어질 때 현금(1배) vs 빚투(${levRatio.toFixed(1)}배, 이자 ${rateUsed}%)`;
+        desc = `파란 막대(내 돈만 투자)보다 빨간 막대(빚내서 투자)가 아래로 훨씬 길게 떨어지는 것을 보면, 주가 하락 시 내 원금이 몇 배로 더 빨리 사라지는지 알 수 있습니다.`;
         const drops = [0, -10, -20, -30, -40];
         config = {
           type: "bar",
@@ -946,7 +1236,8 @@
           }
         };
       } else if (chartType === "re_rate_interest") {
-        title = "🏠 시각화: 금리 상승에 따른 월 이자 부담 (3.5억 주담대 기준)";
+        title = "🏠 금리별 월 이자 변화: 3.5억 주담대 기준 매달 나가는 이자";
+        desc = "금리가 3%대에서 6%대로 오를 때마다 내 월급에서 매달 고정으로 빠져나가는 이자가 얼마나 급증하는지 보여줍니다.";
         const rates = [3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5];
         const monthly = rates.map((r) => Number(((35000 * (r / 100)) / 12).toFixed(1)));
         config = {
@@ -964,7 +1255,8 @@
       } else if (chartType === "re_gap_shortfall") {
         const s = getSimState();
         const jeonse = s.jeonse || 45000;
-        title = `🏠 시각화: 전세가 하락 시 집주인이 메워야 할 보증금 부족분 (전세 ${(jeonse / 10000).toFixed(1)}억 기준)`;
+        title = `🏠 역전세 위험: 전세 시세가 떨어질 때 집주인이 메워야 할 현금`;
+        desc = `전세가 ${(jeonse / 10000).toFixed(1)}억 기준, 시세가 하락할수록 세입자에게 돌려줄 보증금이 모자라 집주인이 당장 구해야 하는 현금 액수입니다.`;
         const drops = [0, -5, -10, -15, -20, -25];
         config = {
           type: "bar",
@@ -983,7 +1275,8 @@
           }
         };
       } else if (chartType === "coin_liq") {
-        title = "⚡ 시각화: 코인 레버리지 배율별 강제 청산 한계선";
+        title = "⚡ 배율별 강제 청산 한계선: 몇 % 떨어지면 내 돈이 0원이 될까?";
+        desc = "막대가 짧을수록 위험합니다. 10배는 -10%, 20배는 단 -5%만 반대로 움직여도 내 증거금이 전부 사라집니다.";
         const mults = [1, 2, 5, 10, 20];
         config = {
           type: "bar",
@@ -1004,7 +1297,8 @@
           }
         };
       } else {
-        title = `🌐 시각화: 기타 자산 5년 연평균 수익률 vs 최대 손실폭 (대출이자 연 ${(bokRatesCache.loan_rate || 5.45).toFixed(2)}% 기준)`;
+        title = `🌐 기타 자산 5년 성적표: 평균 수익률(초록) vs 최악의 하락폭(빨강)`;
+        desc = `초록 막대(연평균 수익)가 대출이자(연 ${(bokRatesCache.loan_rate || 5.45).toFixed(2)}%)보다 낮으면 빚내서 투자할수록 손해고, 빨강 막대만큼 크게 빠질 수도 있습니다.`;
         const otherKeys = new Set(["stock_us", "reits_us", "reits_kr", "gold", "bond"]);
         const filtered = fdrAssetsCache.filter((a) => otherKeys.has(a.key));
         const items =
@@ -1035,7 +1329,7 @@
 
       const wrap = document.createElement("div");
       wrap.className = "qa-inline-chart-wrap";
-      wrap.innerHTML = `<div class="qa-inline-chart-title">${title}</div><div class="qa-inline-chart-box"><canvas></canvas></div>`;
+      wrap.innerHTML = `<div class="qa-inline-chart-title">${title}</div>${desc ? `<div class="qa-inline-chart-desc">${desc}</div>` : ""}<div class="qa-inline-chart-box"><canvas></canvas></div>`;
       bubbleEl.appendChild(wrap);
       const canvas = wrap.querySelector("canvas");
       new Chart(canvas.getContext("2d"), config);
@@ -1046,17 +1340,20 @@
       e.preventDefault();
       const question = chatInput.value.trim();
       if (!question) return;
+      const submittedCat = activeCat;
 
       const userDiv = document.createElement("div");
       userDiv.className = "chat-bubble user-bubble";
       userDiv.textContent = question;
       chatBox.appendChild(userDiv);
+      chatHistoryByCat[activeCat].push(userDiv);
       chatInput.value = "";
 
       const loadDiv = document.createElement("div");
       loadDiv.className = "chat-bubble ai-bubble";
       loadDiv.innerHTML = "⏳ 초보자 눈높이에 맞춰 쉽게 정리 중입니다...";
       chatBox.appendChild(loadDiv);
+      chatHistoryByCat[activeCat].push(loadDiv);
       chatBox.scrollTop = chatBox.scrollHeight;
 
       try {
@@ -1082,8 +1379,26 @@
           loadDiv.textContent = data.answer || "응답을 생성하지 못했습니다.";
         }
         window.highlightGlossaryTerms(loadDiv);
-        if (data.chart_type) {
+
+        if (data.category_mismatch && data.suggested_category) {
+          const switchBtn = document.createElement("button");
+          switchBtn.type = "button";
+          switchBtn.className = "guide-switch-cat-btn";
+          switchBtn.textContent = `👉 ${data.suggested_label}로 이동해서 바로 답변 보기`;
+          switchBtn.addEventListener("click", () => {
+            const targetBtn = document.querySelector(`.guide-cat-btn[data-cat="${data.suggested_category}"]`);
+            if (targetBtn) targetBtn.click();
+            chatInput.value = question;
+            chatForm.dispatchEvent(new Event("submit"));
+          });
+          loadDiv.appendChild(switchBtn);
+        } else if (data.chart_type) {
           appendInlineQaChart(loadDiv, data.chart_type);
+        }
+
+        if (!data.category_mismatch) {
+          recordSessionTurn(submittedCat, question, data);
+          appendFollowUps(loadDiv, data.follow_ups);
         }
       } catch (err) {
         loadDiv.textContent = `오류: ${err.message}`;

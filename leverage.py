@@ -83,7 +83,46 @@ def _build_rule_based_qa(question: str, category: str, subtype: str, guide: dict
     loan_r = latest.get("loan_rate", 5.45)
     sim_line = f"- **내 시뮬레이션 기준**: {sim_summary}" if sim_summary else ""
 
-    if any(k in q_lower for k in ["레버리지비율", "레버리지뜻", "레버리지란", "배수뜻", "레버리지"]):
+    if any(k in q_lower for k in ["내상황", "추천", "어떻게할까", "맞는투자", "직장인", "학생", "월급", "원금잃기싫", "모아둔", "시드"]):
+        is_safe_pref = any(k in q_lower for k in ["잃기싫", "안잃", "안전", "초보", "원금보존", "무서", "부담"])
+        is_aggressive = any(k in q_lower for k in ["고수익", "단기", "대박", "빠르게", "공격"])
+        is_house = any(k in q_lower for k in ["집", "아파트", "주담대", "전세", "내집"])
+
+        if is_house:
+            rec = f"실거주 목적이라면 **주담대**를 활용하되, 월 원리금이 **월 소득의 30%를 넘지 않는 선**에서만 빌리는 것이 안전합니다. (단, 금리 연 {loan_r}% 수준 대비 여윳돈이 없으면 갭투자는 피하세요.)"
+        elif is_safe_pref:
+            rec = f"원금 손실이 부담되신다면 **빚을 내는 투자는 비추천**합니다. 현재 **정기예금(연 {dep_r}%)**이나 대출 없는 **소액 적립식 현물(미국 S&P500·금 등)**부터 시작하시는 게 가장 잘 맞습니다."
+        elif is_aggressive:
+            rec = "단기 고수익을 원하시더라도 **코인 선물(5배 이상)이나 고배율 신용융자는 강제 청산 위험**이 큽니다. 꼭 레버리지를 쓴다면 **반대매매 없는 소액 범위**에서 손절 기준을 먼저 정하고 접근하세요."
+        else:
+            rec = f"현재 가계대출 평균 금리가 **연 {loan_r}%**, 정기예금이 **연 {dep_r}%**이므로, 대출 이자 이상의 수익을 확신할 수 없다면 **내 돈(현물) 100% 투자 + 비상금 예치** 조합이 가장 무난합니다."
+
+        lines = [
+            "### 🧭 내 상황에 맞는 투자 방식 추천",
+            rec,
+            "",
+            "- **다음으로 알려주시면 더 정확해져요**: ① 투자 가능한 내 돈(원금), ② 매달 감당할 수 있는 이자, ③ 버틸 수 있는 최대 하락폭(-10% / -20% 등)을 말씀해 주시면 딱 맞춰 다시 계산해 드릴게요!",
+            sim_line,
+        ]
+    elif any(k in q_lower for k in ["정기예금", "예금에두는", "예금과얼마나"]):
+        lines = [
+            "### 💬 지금 조건으로 빚투 vs 그냥 정기예금 비교",
+            f"**결론: 현재 정기예금(연 {dep_r}%)에 1,000만 원을 두면 1년 뒤 원금 손실 없이 확정 이자 +{dep_r * 10:.0f}만 원이 쌓입니다.**",
+            "",
+            f"- **반면 빚투 시**: 대출 이자(연 {loan_r}% 수준)를 먼저 내야 하므로, 최소 예금 이자 + 대출 이자 이상을 벌어야 비로소 예금보다 이득입니다.",
+            "- **하락장 차이**: 예금은 원금이 100% 지켜지지만, 레버리지를 쓰면 하락 시 손실이 배수로 커집니다.",
+            sim_line,
+        ]
+    elif any(k in q_lower for k in ["안전한대출한도", "얼마정도", "감당할수있는"]):
+        lines = [
+            "### 💬 내가 감당할 수 있는 안전한 대출 한도는?",
+            "**결론: 초보자라면 '내 돈의 30~50% 이하'만 빌리거나, 월 이자가 내 월 여유자금의 20%를 넘지 않는 선이 안전합니다.**",
+            "",
+            "- **주식(신용융자)**: 대출 비중이 내 돈의 50% 이하(1.5배 이하)여야 주가가 -30% 빠져도 반대매매를 피할 여력이 생깁니다.",
+            "- **부동산(주담대)**: 월 원리금 상환액이 월급의 30%를 넘지 않아야 금리가 올라도 버틸 수 있습니다.",
+            sim_line,
+        ]
+    elif any(k in q_lower for k in ["레버리지비율", "레버리지뜻", "레버리지란", "배수뜻", "레버리지"]):
         lines = [
             "### 💬 레버리지 비율이란 쉽게 무슨 뜻일까?",
             "**결론: 내 돈(자기자본) 대비 '총 얼마를 굴리고 있는지' 또는 '빚을 몇 배로 끌어다 썼는지'를 나타내는 비율입니다.**",
@@ -766,6 +805,77 @@ def get_project_analytics_summary() -> dict:
     }
 
 
+CATEGORY_LABELS = {
+    "stock": "01 · 주식 투자",
+    "real_estate": "02 · 부동산 투자",
+    "coin": "03 · 코인 투자",
+    "other": "04 · 기타 자산 투자",
+}
+
+
+def _detect_category_mismatch(question: str, current_category: str) -> str | None:
+    """질문이 현재 선택된 투자 종류가 아닌 다른 카테고리에 명확히 해당하면 해당 카테고리 키를 반환합니다."""
+    q = question.replace(" ", "").lower()
+    scores = {"stock": 0, "real_estate": 0, "coin": 0, "other": 0}
+
+    for kw in ["주식", "신용융자", "마통", "마이너스통장", "레버리지etf", "반대매매", "주가"]:
+        if kw in q:
+            scores["stock"] += 2
+    if "신용대출" in q and not any(k in q for k in ["집", "부동산", "아파트", "전세", "주담대"]):
+        scores["stock"] += 1
+
+    for kw in ["부동산", "주담대", "주택담보", "갭투자", "역전세", "집값", "아파트", "전세", "ltv", "dsr", "영끌", "깡통주택"]:
+        if kw in q:
+            scores["real_estate"] += 2
+
+    for kw in ["코인", "비트코인", "가상자산", "선물레버리지", "강제청산", "마진거래"]:
+        if kw in q:
+            scores["coin"] += 2
+
+    for kw in ["금etf", "s&p", "미국주식", "해외주식", "국고채", "리츠"]:
+        if kw in q:
+            scores["other"] += 2
+
+    best_cat = max(scores, key=lambda k: scores[k])
+    if scores[best_cat] >= 2 and best_cat != current_category and scores.get(current_category, 0) == 0:
+        return best_cat
+    return None
+
+
+def _build_follow_ups(question: str, category: str, subtype: str) -> list[str]:
+    """질문 내용과 카테고리에 맞춰 대화를 이어갈 추천 후속 질문 2~3개를 생성합니다."""
+    q_lower = question.replace(" ", "").lower()
+    if any(k in q_lower for k in ["내상황", "추천", "직장인", "월급", "시드", "안전"]):
+        return [
+            "지금 조건으로 그냥 정기예금에 두는 것과 얼마나 차이 나나요?",
+            "내가 감당할 수 있는 안전한 대출 한도는 얼마 정도인가요?",
+        ]
+    if category == "stock":
+        if any(k in q_lower for k in ["신용대출", "신용융자"]):
+            return [
+                "그럼 주가가 -20% 빠지면 이자 포함 실제로 얼마 손해인가요?",
+                "내 상황(시드·성향)을 말하고 맞는 투자 추천받기",
+            ]
+        return [
+            "신용대출로 주식 투자하는 것과 신용융자 중에 뭐가 더 위험한가요?",
+            "내 상황(시드·성향)을 말하고 맞는 투자 추천받기",
+        ]
+    if category == "real_estate":
+        return [
+            "금리가 1%p 더 오르면 매달 이자가 얼마나 늘어나나요?",
+            "갭투자에서 역전세가 나면 현금을 얼마나 준비해야 하나요?",
+        ]
+    if category == "coin":
+        return [
+            "2배 저배율도 위험한 이유가 뭔가요?",
+            "내 상황(시드·성향)을 말하고 맞는 투자 추천받기",
+        ]
+    return [
+        "대출 금리(연 5.45%)보다 수익이 낮은 자산은 왜 피해야 하나요?",
+        "내 상황(시드·성향)을 말하고 맞는 투자 추천받기",
+    ]
+
+
 def answer_category_qa(
     question: str,
     category: str = "stock",
@@ -777,6 +887,26 @@ def answer_category_qa(
     4대 빚투 유형(주식·부동산·코인·기타 자산)별 자유 질문 Q&A 응답을 생성합니다.
     """
     guide = CATEGORY_GUIDE_CONTEXT.get(category, CATEGORY_GUIDE_CONTEXT["stock"])
+
+    suggested_cat = _detect_category_mismatch(question, category)
+    if suggested_cat:
+        curr_label = CATEGORY_LABELS.get(category, category)
+        target_label = CATEGORY_LABELS.get(suggested_cat, suggested_cat)
+        return {
+            "answer": (
+                f"### ⚠️ 투자 종류 확인 안내\n"
+                f"현재 선택된 투자 종류는 **{curr_label}**인데, 질문하신 내용은 **{target_label}**에 관한 것입니다.\n\n"
+                f"초보자가 헷갈리지 않도록 **[{target_label}]**로 이동해서 답변을 확인해 주세요!"
+            ),
+            "conversation_id": conversation_id,
+            "ai_used": False,
+            "ai_error": None,
+            "chart_type": None,
+            "category_mismatch": True,
+            "suggested_category": suggested_cat,
+            "suggested_label": target_label,
+        }
+
     bok = get_bok_interest_rates()
     latest = bok.get("latest", {})
 
@@ -809,10 +939,12 @@ def answer_category_qa(
         chart_type = "re_rate_interest"
     elif any(k in q_lower for k in ["청산", "강제청산"]) and any(k in q_lower for k in ["배율", "배", "몇%", "코인", "선물", "마진"]):
         chart_type = "coin_liq"
-    elif any(k in q_lower for k in ["mdd", "예금", "수익률"]) and any(k in q_lower for k in ["금", "s&p", "미국", "국고채", "리츠", "비교", "안전"]):
+    elif category == "other" and any(k in q_lower for k in ["mdd", "예금", "수익률"]) and any(k in q_lower for k in ["금", "s&p", "미국", "국고채", "리츠", "비교", "안전"]):
         chart_type = "other_assets"
     elif category == "stock" and any(k in q_lower for k in ["손실", "반대매매", "증폭", "현금", "몇%"]) and not has_credit_loan:
         chart_type = "stock_compare"
+
+    follow_ups = _build_follow_ups(question, category, subtype)
 
     gemini_ans, gemini_err = _ask_gemini_qa(question, context_text)
     if gemini_ans:
@@ -822,6 +954,7 @@ def answer_category_qa(
             "ai_used": True,
             "ai_error": None,
             "chart_type": chart_type,
+            "follow_ups": follow_ups,
         }
 
     dify_res = send_chat_leverage(question, context_text=context_text, conversation_id=conversation_id)
@@ -832,6 +965,7 @@ def answer_category_qa(
             "ai_used": True,
             "ai_error": None,
             "chart_type": chart_type,
+            "follow_ups": follow_ups,
         }
 
     fallback_ans = _build_rule_based_qa(question, category, subtype, guide, latest, sim_summary)
@@ -841,4 +975,5 @@ def answer_category_qa(
         "ai_used": False,
         "ai_error": gemini_err or dify_res.get("error"),
         "chart_type": chart_type,
+        "follow_ups": follow_ups,
     }

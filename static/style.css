@@ -2101,6 +2101,14 @@ body {
 
 .qa-inline-chart-title {
   color: #1d4ed8;
+  margin-bottom: 3px;
+}
+
+.qa-inline-chart-desc {
+  font-size: 0.77rem;
+  color: #475569;
+  line-height: 1.45;
+  margin-bottom: 8px;
 }
 
 /* 용어 툴팁 (절제된 파란 점선) */
@@ -2277,6 +2285,389 @@ body {
 
 .lev-field label[data-why] {
   cursor: help;
+}
+
+.guide-qa-cat-badge {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #dbeafe;
+  border: 1px solid #bfdbfe;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.guide-switch-cat-btn {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.guide-switch-cat-btn:hover {
+  background: #1d4ed8;
+}
+
+.qa-glossary-box {
+  margin-top: 10px;
+  padding: 8px 11px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+.qa-glossary-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #1d4ed8;
+  user-select: none;
+}
+
+.qa-glossary-box ul {
+  margin: 6px 0 2px;
+  padding-left: 16px;
+  line-height: 1.5;
+}
+
+.qa-glossary-box li {
+  margin-bottom: 3px;
+}
+
+.qa-followup-wrap {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.qa-followup-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+.qa-followup-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qa-followup-btn {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s;
+}
+
+.qa-followup-btn:hover {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+.qa-history-wrap {
+  margin-top: 8px;
+  padding: 6px 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.78rem;
+}
+
+.qa-history-wrap summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #475569;
+  user-select: none;
+}
+
+.qa-history-wrap summary:hover {
+  color: #2563eb;
+}
+
+.qa-history-body {
+  margin-top: 6px;
+}
+
+.qa-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.qa-history-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.76rem;
+  color: #1e293b;
+}
+
+.qa-history-item:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.qa-history-cat {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #dbeafe;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.qa-history-q {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qa-history-time {
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 0.7rem;
+}
+
+.qa-history-clear-btn {
+  margin-top: 6px;
+  background: none;
+  border: none;
+  color: #64748b;
+  font-size: 0.72rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.qa-history-clear-btn:hover {
+  color: #dc2626;
+}
+
+/* 대화 기록 팝오버 메뉴 & 채팅 크게 보기 */
+.lev-qa-panel {
+  position: relative;
+}
+
+.qa-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.qa-icon-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.qa-icon-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.qa-history-popover {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  width: 280px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  padding: 10px;
+  z-index: 200;
+}
+
+.qa-pop-expand-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.qa-pop-expand-btn:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.qa-pop-divider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 8px 0;
+}
+
+.qa-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.qa-pop-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  text-align: left;
+  color: #1e293b;
+  font-size: 0.8rem;
+  transition: background-color 0.12s;
+}
+
+.qa-pop-item:hover {
+  background: #f1f5f9;
+}
+
+.qa-pop-item.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.qa-pop-item-icon {
+  color: #64748b;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.qa-pop-item-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qa-pop-item-cat {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.qa-pop-empty {
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.qa-pop-footer {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qa-pop-more-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qa-pop-more-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.qa-pop-clear-btn {
+  align-self: flex-end;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.qa-pop-clear-btn:hover {
+  color: #dc2626;
+}
+
+/* 채팅 크게 보기 (모달 확대) */
+.lev-qa-panel.qa-expanded-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(860px, 94vw);
+  height: min(84vh, 760px);
+  z-index: 1000;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35);
+}
+
+.lev-qa-panel.qa-expanded-modal .chat-messages {
+  flex: 1;
+  height: auto !important;
+  min-height: 0;
+}
+
+.qa-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 999;
 }
 
 @media (max-width: 900px) {
